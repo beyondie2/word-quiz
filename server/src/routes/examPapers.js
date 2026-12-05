@@ -336,7 +336,8 @@ function sameSourceList(stored, incomingJson) {
 }
 
 // POST /api/exam-papers/model
-// 학교, 시험지, 사용자가 같으면 그 행의 id를 유지한 채 유형과 출처를 분석 결과로 고친다.
+// exam_sheet = 예상 시험 시기, reference_exam_sheet = 기준 기출 시기.
+// 학교·예상 시험지·사용자가 같으면 기존 paper_id에 유형·출처·기출 시기를 반영한다.
 // 새 유형이 question_type_samples에 있을 때만 question_type을 바꾼다. 미분류는 기존 유형을 덮지 않는다.
 // sources와 source_type은 분석 결과가 다르면 항상 고친다.
 // 같은 시험지가 없으면 새 시험지id로 넣는다.
@@ -344,13 +345,17 @@ router.post('/model', authenticateToken, async (req, res) => {
   const school = String(req.body?.school || '').trim();
   const examSheet = normalizeExamSheetKey(req.body?.examSheet);
   const examSheetKeys = examSheetKeyAliases(req.body?.examSheet);
+  const referenceExamSheet = normalizeExamSheetKey(req.body?.referenceExamSheet);
   const items = req.body?.items;
   const userId = Number(req.user?.id);
 
   if (!school || !examSheet) {
-    return res.status(400).json({ error: '학교와 시험지를 선택해주세요' });
+    return res.status(400).json({ error: '학교와 예상 시험지 시기를 선택해주세요' });
   }
-  if (school.length > 100 || examSheet.length > 200) {
+  if (!referenceExamSheet) {
+    return res.status(400).json({ error: '기준 기출 시험지 시기를 선택해주세요' });
+  }
+  if (school.length > 100 || examSheet.length > 200 || referenceExamSheet.length > 200) {
     return res.status(400).json({ error: '학교는 100자, 시험지는 200자 이하여야 합니다' });
   }
   if (!Array.isArray(items) || items.length === 0) {
@@ -472,6 +477,12 @@ router.post('/model', authenticateToken, async (req, res) => {
         );
       }
 
+      await client.query(
+        `UPDATE exam_papers SET reference_exam_sheet = $1
+         WHERE paper_id = $2 AND school = $3 AND user_id = $4`,
+        [referenceExamSheet, existingPaperId, school, userId]
+      );
+
       await client.query('COMMIT');
       res.json({
         success: true,
@@ -491,11 +502,12 @@ router.post('/model', authenticateToken, async (req, res) => {
     for (const row of rows) {
       await client.query(
         `INSERT INTO exam_papers
-           (school, exam_sheet, order_no, composition_no, sources, source_type, question, answer_format, question_type, paper_id, user_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+           (school, exam_sheet, reference_exam_sheet, order_no, composition_no, sources, source_type, question, answer_format, question_type, paper_id, user_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
         [
           school,
           examSheet,
+          referenceExamSheet,
           row.orderNo,
           row.compositionNo,
           row.sources,

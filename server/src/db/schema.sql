@@ -135,6 +135,7 @@ CREATE TABLE IF NOT EXISTS exam_papers (
     question_type VARCHAR(100) NOT NULL,     -- 유형
     paper_id INTEGER,                        -- 사용자가 제작한 시험지 id. 같은 시험지의 문항은 같은 값을 가진다
     user_id INTEGER,                         -- 시험지를 만든 사용자. 기준 시험지는 비어 있다
+    reference_exam_sheet VARCHAR(200),       -- 기준이 되는 기출 시험지 시기 (사용자 시험지모델)
     created_at TIMESTAMP DEFAULT NOW(),
     CONSTRAINT exam_papers_answer_format_check CHECK (answer_format IN ('객관식', '주관식')),
     CONSTRAINT exam_papers_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
@@ -280,6 +281,8 @@ END $$;
 CREATE INDEX IF NOT EXISTS idx_exam_papers_user_id ON exam_papers(user_id);
 COMMENT ON COLUMN exam_papers.paper_id IS '사용자가 제작한 시험지를 구분하는 시험지id. 같은 시험지의 문항은 같은 값을 가진다';
 COMMENT ON COLUMN exam_papers.user_id IS '시험지를 만든 사용자 id. 기준 시험지는 비어 있다';
+ALTER TABLE exam_papers ADD COLUMN IF NOT EXISTS reference_exam_sheet VARCHAR(200);
+COMMENT ON COLUMN exam_papers.reference_exam_sheet IS '기준이 되는 기출 시험지 시기 (예: 26년1학년2학기중간). 사용자 시험지모델만 채운다';
 ALTER TABLE exam_papers DROP CONSTRAINT IF EXISTS exam_papers_source_type_check;
 ALTER TABLE exam_papers ADD CONSTRAINT exam_papers_source_type_check
   CHECK (source_type IS NULL OR source_type IN ('교과서', '모의고사', '부교재', '자작', '외부지문', '기타'));

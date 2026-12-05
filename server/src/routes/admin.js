@@ -1337,6 +1337,7 @@ router.get('/exam-papers', async (req, res) => {
         id,
         school,
         exam_sheet,
+        reference_exam_sheet,
         order_no,
         composition_no,
         sources,

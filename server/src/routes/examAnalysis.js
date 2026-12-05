@@ -201,11 +201,14 @@ async function reclassifyUnclassified({ userId, school, examSheet, questions, kn
     const existing = await client.query(
       `SELECT paper_id
        FROM exam_papers
-       WHERE school = $1 AND exam_sheet = ANY($2::text[]) AND user_id = $3
-         AND paper_id IS NOT NULL
+       WHERE school = $1 AND user_id = $2 AND paper_id IS NOT NULL
+         AND (
+           reference_exam_sheet = ANY($3::text[])
+           OR (reference_exam_sheet IS NULL AND exam_sheet = ANY($3::text[]))
+         )
        ORDER BY paper_id
        LIMIT 1`,
-      [school, sheetKeys, userId]
+      [school, userId, sheetKeys]
     );
     const paperId = existing.rows[0]?.paper_id ?? null;
     if (paperId == null) {
@@ -216,9 +219,9 @@ async function reclassifyUnclassified({ userId, school, examSheet, questions, kn
     const current = await client.query(
       `SELECT id, composition_no, question_type
        FROM exam_papers
-       WHERE paper_id = $1 AND school = $2 AND exam_sheet = ANY($3::text[]) AND user_id = $4
+       WHERE paper_id = $1 AND school = $2 AND user_id = $3
        ORDER BY order_no, id`,
-      [paperId, school, sheetKeys, userId]
+      [paperId, school, userId]
     );
     const usedIds = new Set();
     let updated = 0;

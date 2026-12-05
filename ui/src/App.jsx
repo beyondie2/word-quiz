@@ -2710,12 +2710,105 @@ function App() {
     setShowSchoolNameDropdown(false)
   }
 
-  // 새로 만들기: 올린 시험지를 서버로 보내 문항별 유형 분석
+  const buildExamModelItemsFromAnalysis = (questions) => {
+    const toSourceList = (values) => values
+      .map((source) => String(source).trim())
+      .filter(Boolean)
+    const sourcesByType = {
+      교과서: toSourceList(selectedTargetTextbookUnits),
+      모의고사: toSourceList(selectedTargetMockExams),
+      부교재: toSourceList(selectedTargetSupplementaryScopes),
+      기타: [],
+    }
+
+    const items = []
+    for (let index = 0; index < questions.length; index++) {
+      const item = questions[index]
+      const sourceType = String(item.source_kind || '').trim()
+      if (!['교과서', '모의고사', '부교재', '기타'].includes(sourceType)) {
+        return { error: `${index + 1}번 문항의 출처를 알 수 없습니다` }
+      }
+      items.push({
+        compositionNo: String(item.number ?? index + 1).trim(),
+        sourceType,
+        sources: sourcesByType[sourceType],
+        question: item.question ?? '',
+        answerFormat: item.answer_format ?? '',
+        questionType: item.question_type ?? '',
+      })
+    }
+    return { items }
+  }
+
+  const persistExamModel = async (questions) => {
+    const built = buildExamModelItemsFromAnalysis(questions)
+    if (built.error) {
+      setExamModelError(built.error)
+      return false
+    }
+
+    setIsSavingExamModel(true)
+    try {
+      const response = await fetch(`${API_BASE}/exam-papers/model`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${localStorage.getItem('accessToken') || ''}`,
+        },
+        body: JSON.stringify({
+          school: selectedSchoolName,
+          examSheet: selectedTargetExamPeriod,
+          referenceExamSheet: selectedNewExamPeriod,
+          items: built.items,
+        }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        setExamModelError(data.error || '시험지모델을 저장하지 못했습니다')
+        return false
+      }
+      setExamModelMessage(
+        data.updated
+          ? `시험지모델을 수정했습니다. 시험지id ${data.paperId}, 유형 ${data.typeUpdated ?? 0}개, 출처 ${data.sourceUpdated ?? 0}개 반영`
+          : `시험지모델을 저장했습니다. 시험지id ${data.paperId}`
+      )
+      return true
+    } catch (error) {
+      console.error('Create exam model error:', error)
+      setExamModelError('시험지모델 저장 중 서버 연결에 실패했습니다')
+      return false
+    } finally {
+      setIsSavingExamModel(false)
+    }
+  }
+
+  // 새로 만들기: 분석 후 같은 흐름에서 시험지모델을 저장한다
   const handleAnalyzeNewExam = async () => {
+    if (isAnalyzingNewExam || isSavingExamModel) return
+
+    if (!selectedSchoolName) {
+      setNewExamAnalysisError('학교를 선택해주세요')
+      return
+    }
+    if (!selectedNewExamPeriod) {
+      setNewExamAnalysisError('기출 시험지의 연도, 학년, 학기, 중간·기말을 모두 선택해주세요')
+      return
+    }
+    if (!selectedTargetExamPeriod) {
+      setNewExamAnalysisError('예상적중시험지의 연도, 학년, 학기, 중간·기말을 모두 선택해주세요')
+      return
+    }
+    if (newExamImageFiles.length === 0 && !newExamPdfFile) {
+      setNewExamAnalysisError('시험지 사진 또는 PDF를 올려주세요')
+      return
+    }
+
     setIsAnalyzingNewExam(true)
     setNewExamAnalysis([])
     setNewExamAnalysisError('')
     setNewExamTypeMessage('')
+    setExamModelMessage('')
+    setExamModelError('')
 
     try {
       const formData = new FormData()
@@ -2750,12 +2843,16 @@ function App() {
           ...item,
           question: item.question ?? item.instruction ?? '',
         }))
-        setNewExamAnalysis(questions)
         if (questions.length === 0) {
           setNewExamAnalysisError('시험지에서 문항을 찾지 못했습니다')
-        } else if (data.typeUpdated > 0) {
+          return
+        }
+        setNewExamAnalysis(questions)
+        if (data.typeUpdated > 0) {
           setNewExamTypeMessage(`유형 ${data.typeUpdated}개를 분석한 유형으로 바꿨습니다.`)
         }
+        setIsAnalyzingNewExam(false)
+        await persistExamModel(questions)
       } else if (response.status === 401 || response.status === 403) {
         setNewExamAnalysisError(data.error || '로그인이 만료되었습니다. 다시 로그인해주세요')
       } else {
@@ -2815,8 +2912,8 @@ function App() {
     }
   }
 
-  const handleCreateExamModel = async () => {
-    if (isSavingExamModel) return
+  const handleResaveExamModel = async () => {
+    if (isSavingExamModel || isAnalyzingNewExam) return
     setExamModelMessage('')
     setExamModelError('')
 
@@ -2832,65 +2929,12 @@ function App() {
       setExamModelError('예상적중시험지의 연도, 학년, 학기, 중간·기말을 모두 선택해주세요')
       return
     }
-
-    const toSourceList = (values) => values
-      .map((source) => String(source).trim())
-      .filter(Boolean)
-    const sourcesByType = {
-      교과서: toSourceList(selectedTargetTextbookUnits),
-      모의고사: toSourceList(selectedTargetMockExams),
-      부교재: toSourceList(selectedTargetSupplementaryScopes),
-      기타: [],
+    if (newExamAnalysis.length === 0) {
+      setExamModelError('먼저 시험지를 분석해주세요')
+      return
     }
 
-    const items = []
-    for (let index = 0; index < newExamAnalysis.length; index++) {
-      const item = newExamAnalysis[index]
-      const sourceType = String(item.source_kind || '').trim()
-      if (!['교과서', '모의고사', '부교재', '기타'].includes(sourceType)) {
-        setExamModelError(`${index + 1}번 문항의 출처를 알 수 없습니다`)
-        return
-      }
-      items.push({
-        compositionNo: String(item.number ?? index + 1).trim(),
-        sourceType,
-        sources: sourcesByType[sourceType],
-        question: item.question ?? '',
-        answerFormat: item.answer_format ?? '',
-        questionType: item.question_type ?? '',
-      })
-    }
-
-    setIsSavingExamModel(true)
-    try {
-      const response = await fetch(`${API_BASE}/exam-papers/model`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${localStorage.getItem('accessToken') || ''}`,
-        },
-        body: JSON.stringify({
-          school: selectedSchoolName,
-          examSheet: selectedTargetExamPeriod,
-          items,
-        }),
-      })
-      const data = await response.json().catch(() => ({}))
-      if (!response.ok) {
-        setExamModelError(data.error || '시험지모델을 저장하지 못했습니다')
-        return
-      }
-      setExamModelMessage(
-        data.updated
-          ? `시험지모델을 수정했습니다. 시험지id ${data.paperId}, 유형 ${data.typeUpdated ?? 0}개, 출처 ${data.sourceUpdated ?? 0}개 반영`
-          : `시험지모델을 저장했습니다. 시험지id ${data.paperId}`
-      )
-    } catch (error) {
-      console.error('Create exam model error:', error)
-      setExamModelError('서버 연결에 실패했습니다')
-    } finally {
-      setIsSavingExamModel(false)
-    }
+    await persistExamModel(newExamAnalysis)
   }
 
   const handleExamSchoolSelect = async (school) => {
@@ -5941,13 +5985,20 @@ function App() {
                   <button
                     className="select-button primary"
                     onClick={handleAnalyzeNewExam}
-                    disabled={newExamAnalysis.length > 0 || isAnalyzingNewExam || (newExamImageFiles.length === 0 && !newExamPdfFile)}
+                    disabled={
+                      isAnalyzingNewExam
+                      || isSavingExamModel
+                      || (newExamAnalysis.length > 0)
+                      || (newExamImageFiles.length === 0 && !newExamPdfFile)
+                    }
                   >
                     {isAnalyzingNewExam
                       ? '분석 중... (1분 정도 걸릴 수 있습니다)'
-                      : newExamAnalysis.length > 0
-                        ? '분석완료'
-                        : '분석하기'}
+                      : isSavingExamModel
+                        ? '시험지모델 저장 중...'
+                        : newExamAnalysis.length > 0
+                          ? '분석완료'
+                          : '분석하기'}
                   </button>
                   {newExamAnalysisError && <p className="exam-generate-error">{newExamAnalysisError}</p>}
                   {newExamTypeMessage && <p className="new-exam-model-message">{newExamTypeMessage}</p>}
@@ -5990,11 +6041,11 @@ function App() {
                       </button>
                       <button
                         type="button"
-                        className="select-button primary new-exam-model-button"
-                        onClick={handleCreateExamModel}
-                        disabled={isSavingExamModel}
+                        className="select-button new-exam-model-button"
+                        onClick={handleResaveExamModel}
+                        disabled={isSavingExamModel || isAnalyzingNewExam}
                       >
-                        {isSavingExamModel ? '저장 중...' : '시험지모델 만들기'}
+                        {isSavingExamModel ? '저장 중...' : '수정 내용 저장'}
                       </button>
                     </div>
                     {analysisPdfError && <p className="exam-generate-error">{analysisPdfError}</p>}
@@ -6904,6 +6955,7 @@ function App() {
                           <th>사용자id</th>
                           <th>학교</th>
                           <th>시험별시험지</th>
+                          <th>기출시험지시기</th>
                           <th>순서번호</th>
                           <th>구성번호</th>
                           <th>출처구분</th>
@@ -6920,6 +6972,7 @@ function App() {
                             <td>{item.user_id ?? ''}</td>
                             <td>{item.school}</td>
                             <td>{item.exam_sheet}</td>
+                            <td>{item.reference_exam_sheet || ''}</td>
                             <td>{item.order_no}</td>
                             <td>{item.composition_no}</td>
                             <td>{item.source_type || ''}</td>
