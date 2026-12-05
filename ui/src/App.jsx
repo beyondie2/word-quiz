@@ -225,6 +225,8 @@ function App() {
   const [showSchoolNameDropdown, setShowSchoolNameDropdown] = useState(false)
   const [selectedNewExamPeriod, setSelectedNewExamPeriod] = useState('')
   const [showNewExamPeriodDropdown, setShowNewExamPeriodDropdown] = useState(false)
+  const [selectedTargetExamPeriod, setSelectedTargetExamPeriod] = useState('')
+  const [showTargetExamPeriodDropdown, setShowTargetExamPeriodDropdown] = useState(false)
   const [isSchoolSigunguLoading, setIsSchoolSigunguLoading] = useState(false)
   const [isSchoolNameLoading, setIsSchoolNameLoading] = useState(false)
   // 문항 분석: 교과서 시험범위
@@ -2141,6 +2143,7 @@ function App() {
   }
 
   const closeTargetScopeMenus = () => {
+    setShowTargetExamPeriodDropdown(false)
     setShowTargetTextbookCategoryDropdown(false)
     setShowTargetTextbookDropdown(false)
     setShowTargetMockGradeDropdown(false)
@@ -2446,6 +2449,8 @@ function App() {
     setShowMockGradeDropdown(false)
     setShowMockExamDropdown(false)
     setShowSupplementaryDropdown(false)
+    setShowNewExamPeriodDropdown(false)
+    setShowTargetExamPeriodDropdown(false)
   }
 
   const handleTargetTextbookCategorySelect = async (category) => {
@@ -2726,7 +2731,11 @@ function App() {
       return
     }
     if (!selectedNewExamPeriod) {
-      setExamModelError('시기별 시험지를 선택해주세요')
+      setExamModelError('기출 시기별 시험지를 선택해주세요')
+      return
+    }
+    if (!selectedTargetExamPeriod) {
+      setExamModelError('예상적중 시기별 시험지를 선택해주세요')
       return
     }
 
@@ -2768,7 +2777,7 @@ function App() {
         },
         body: JSON.stringify({
           school: selectedSchoolName,
-          examSheet: selectedNewExamPeriod,
+          examSheet: selectedTargetExamPeriod,
           items,
         }),
       })
@@ -5146,6 +5155,49 @@ function App() {
                               onClick={() => {
                                 setSelectedNewExamPeriod(period)
                                 setShowNewExamPeriodDropdown(false)
+                              }}
+                            >
+                              {period}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className={`new-exam-sheet-select${showTargetExamPeriodDropdown ? ' is-open' : ''}`}>
+                    <span className="new-exam-school-label">예상적중시험지</span>
+                    <div className="dropdown-container">
+                      <button
+                        className="select-button"
+                        onClick={() => {
+                          setShowTargetExamPeriodDropdown(!showTargetExamPeriodDropdown)
+                          setShowSchoolSidoDropdown(false)
+                          setShowSchoolSigunguDropdown(false)
+                          setShowSchoolNameDropdown(false)
+                          setShowNewExamPeriodDropdown(false)
+                          setShowTextbookDropdown(false)
+                          setShowTextbookCategoryDropdown(false)
+                          setShowMockGradeDropdown(false)
+                          setShowMockExamDropdown(false)
+                          setShowSupplementaryDropdown(false)
+                          setShowTargetTextbookCategoryDropdown(false)
+                          setShowTargetTextbookDropdown(false)
+                          setShowTargetMockGradeDropdown(false)
+                          setShowTargetMockExamDropdown(false)
+                          setShowTargetSupplementaryDropdown(false)
+                        }}
+                      >
+                        {selectedTargetExamPeriod || '시기별'}
+                      </button>
+                      {showTargetExamPeriodDropdown && (
+                        <div className="dropdown-menu new-exam-period-menu">
+                          {NEW_EXAM_PERIOD_OPTIONS.map((period) => (
+                            <div
+                              key={`target-${period}`}
+                              className={`dropdown-item${selectedTargetExamPeriod === period ? ' is-selected' : ''}`}
+                              onClick={() => {
+                                setSelectedTargetExamPeriod(period)
+                                setShowTargetExamPeriodDropdown(false)
                               }}
                             >
                               {period}
