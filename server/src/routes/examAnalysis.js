@@ -4,6 +4,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import pool from '../config/database.js';
 import { authenticateToken } from '../middleware/auth.js';
 import { buildExamAnalysisPdf } from '../utils/examSheetPdf.js';
+import { normalizeExamSheetKey, examSheetKeyAliases } from '../utils/examSheetPeriod.js';
 
 // 문제 만들기 > 새로 만들기: 업로드한 시험지(사진/PDF)를 Claude로 읽어 문항별 유형을 매칭한다.
 
@@ -183,7 +184,8 @@ const compositionKey = (value) => String(value || '').trim().replace(/[.。]\s*$
 // 같은 학교·시험지·사용자의 문항을, 이번 분석에서 샘플 유형으로 판정된 값으로 바꾼다.
 // 미분류만 고치지 않는다. 어법처럼 이미 적힌 유형도 분석 결과가 다르면 샘플 유형으로 바꾼다.
 async function reclassifyUnclassified({ userId, school, examSheet, questions, knownTypes }) {
-  if (!school || !examSheet || !Number.isInteger(userId) || userId <= 0) return 0;
+  const sheetKeys = examSheetKeyAliases(examSheet);
+  if (!school || sheetKeys.length === 0 || !Number.isInteger(userId) || userId <= 0) return 0;
   const classified = [];
   for (const question of questions) {
     const compositionNo = compositionKey(question?.number);
@@ -199,11 +201,11 @@ async function reclassifyUnclassified({ userId, school, examSheet, questions, kn
     const existing = await client.query(
       `SELECT paper_id
        FROM exam_papers
-       WHERE school = $1 AND exam_sheet = $2 AND user_id = $3
+       WHERE school = $1 AND exam_sheet = ANY($2::text[]) AND user_id = $3
          AND paper_id IS NOT NULL
        ORDER BY paper_id
        LIMIT 1`,
-      [school, examSheet, userId]
+      [school, sheetKeys, userId]
     );
     const paperId = existing.rows[0]?.paper_id ?? null;
     if (paperId == null) {
@@ -214,9 +216,9 @@ async function reclassifyUnclassified({ userId, school, examSheet, questions, kn
     const current = await client.query(
       `SELECT id, composition_no, question_type
        FROM exam_papers
-       WHERE paper_id = $1 AND school = $2 AND exam_sheet = $3 AND user_id = $4
+       WHERE paper_id = $1 AND school = $2 AND exam_sheet = ANY($3::text[]) AND user_id = $4
        ORDER BY order_no, id`,
-      [paperId, school, examSheet, userId]
+      [paperId, school, sheetKeys, userId]
     );
     const usedIds = new Set();
     let updated = 0;
@@ -382,7 +384,7 @@ router.post('/analyze', authenticateToken, (req, res, next) => {
       typeUpdated = await reclassifyUnclassified({
         userId: Number(req.user?.id),
         school: cleanScopeText(req.body?.school, 100),
-        examSheet: cleanScopeText(req.body?.examSheet, 200),
+        examSheet: normalizeExamSheetKey(cleanScopeText(req.body?.examSheet, 200)),
         questions,
         knownTypes: new Set(byType.keys()),
       });
@@ -412,7 +414,7 @@ router.post('/analyze', authenticateToken, (req, res, next) => {
 // 화면에 보이는 문항 분석 결과를 PDF로 만든다.
 router.post('/pdf', async (req, res) => {
   const school = String(req.body?.school || '').trim();
-  const examSheet = String(req.body?.examSheet || '').trim();
+  const examSheet = normalizeExamSheetKey(req.body?.examSheet);
   const items = req.body?.items;
 
   if (!Array.isArray(items) || items.length === 0) {

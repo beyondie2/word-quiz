@@ -1,5 +1,13 @@
 import { useState, useEffect, useRef } from 'react'
 import './App.css'
+import {
+  EXAM_SHEET_YEAR_OPTIONS,
+  EXAM_SHEET_GRADE_OPTIONS,
+  EXAM_SHEET_SEMESTER_OPTIONS,
+  EXAM_SHEET_EXAM_TYPE_OPTIONS,
+  buildExamSheetKey,
+  formatExamSheetYearLabel,
+} from './examSheetPeriod.js'
 
 // API 베이스 URL (프로덕션에서는 환경변수 사용)
 const API_BASE = import.meta.env.VITE_API_URL || '/api'
@@ -7,9 +15,6 @@ const API_BASE = import.meta.env.VITE_API_URL || '/api'
 // 설문지 탭에 표시할 구글 설문지. 공유 주소 또는 삽입 주소 모두 가능.
 const SURVEY_FORM_URL = import.meta.env.VITE_SURVEY_FORM_URL
   || 'https://docs.google.com/forms/d/e/1FAIpQLSfzz-h-1GOWdS_2nkRPot7ZLvAoeI8SCbBbihEIBbGkc57xUg/viewform?usp=header'
-
-// 문항 분석에서 고르는 시기별 시험지
-const NEW_EXAM_PERIOD_OPTIONS = ['26년1학년2학기중간', '26년2학년2학기중간', '26년3학년2학기중간']
 
 // 휴대폰 사진은 커서 AI 전송 한도(장당 5MB)를 넘을 수 있으므로, 긴 변 2000px JPEG로 줄인다
 async function shrinkImageForUpload(file, maxSide = 2000) {
@@ -223,10 +228,22 @@ function App() {
   const [showSchoolSidoDropdown, setShowSchoolSidoDropdown] = useState(false)
   const [showSchoolSigunguDropdown, setShowSchoolSigunguDropdown] = useState(false)
   const [showSchoolNameDropdown, setShowSchoolNameDropdown] = useState(false)
-  const [selectedNewExamPeriod, setSelectedNewExamPeriod] = useState('')
-  const [showNewExamPeriodDropdown, setShowNewExamPeriodDropdown] = useState(false)
-  const [selectedTargetExamPeriod, setSelectedTargetExamPeriod] = useState('')
-  const [showTargetExamPeriodDropdown, setShowTargetExamPeriodDropdown] = useState(false)
+  const [newExamSheetYear, setNewExamSheetYear] = useState('')
+  const [newExamSheetGrade, setNewExamSheetGrade] = useState('')
+  const [newExamSheetSemester, setNewExamSheetSemester] = useState('')
+  const [newExamSheetExamType, setNewExamSheetExamType] = useState('')
+  const [showNewExamYearDropdown, setShowNewExamYearDropdown] = useState(false)
+  const [showNewExamGradeDropdown, setShowNewExamGradeDropdown] = useState(false)
+  const [showNewExamSemesterDropdown, setShowNewExamSemesterDropdown] = useState(false)
+  const [showNewExamExamTypeDropdown, setShowNewExamExamTypeDropdown] = useState(false)
+  const [targetExamSheetYear, setTargetExamSheetYear] = useState('')
+  const [targetExamSheetGrade, setTargetExamSheetGrade] = useState('')
+  const [targetExamSheetSemester, setTargetExamSheetSemester] = useState('')
+  const [targetExamSheetExamType, setTargetExamSheetExamType] = useState('')
+  const [showTargetExamYearDropdown, setShowTargetExamYearDropdown] = useState(false)
+  const [showTargetExamGradeDropdown, setShowTargetExamGradeDropdown] = useState(false)
+  const [showTargetExamSemesterDropdown, setShowTargetExamSemesterDropdown] = useState(false)
+  const [showTargetExamExamTypeDropdown, setShowTargetExamExamTypeDropdown] = useState(false)
   const [isSchoolSigunguLoading, setIsSchoolSigunguLoading] = useState(false)
   const [isSchoolNameLoading, setIsSchoolNameLoading] = useState(false)
   // 문항 분석: 교과서 시험범위
@@ -2142,13 +2159,90 @@ function App() {
     }
   }
 
+  const selectedNewExamPeriod = buildExamSheetKey({
+    year: newExamSheetYear,
+    grade: newExamSheetGrade,
+    semester: newExamSheetSemester,
+    examType: newExamSheetExamType,
+  })
+
+  const newExamPeriodMenuOpen =
+    showNewExamYearDropdown
+    || showNewExamGradeDropdown
+    || showNewExamSemesterDropdown
+    || showNewExamExamTypeDropdown
+
+  const closeNewExamPeriodMenus = () => {
+    setShowNewExamYearDropdown(false)
+    setShowNewExamGradeDropdown(false)
+    setShowNewExamSemesterDropdown(false)
+    setShowNewExamExamTypeDropdown(false)
+  }
+
+  const selectedTargetExamPeriod = buildExamSheetKey({
+    year: targetExamSheetYear,
+    grade: targetExamSheetGrade,
+    semester: targetExamSheetSemester,
+    examType: targetExamSheetExamType,
+  })
+
+  const targetExamPeriodMenuOpen =
+    showTargetExamYearDropdown
+    || showTargetExamGradeDropdown
+    || showTargetExamSemesterDropdown
+    || showTargetExamExamTypeDropdown
+
+  const closeTargetExamPeriodMenus = () => {
+    setShowTargetExamYearDropdown(false)
+    setShowTargetExamGradeDropdown(false)
+    setShowTargetExamSemesterDropdown(false)
+    setShowTargetExamExamTypeDropdown(false)
+  }
+
   const closeTargetScopeMenus = () => {
-    setShowTargetExamPeriodDropdown(false)
+    closeTargetExamPeriodMenus()
     setShowTargetTextbookCategoryDropdown(false)
     setShowTargetTextbookDropdown(false)
     setShowTargetMockGradeDropdown(false)
     setShowTargetMockExamDropdown(false)
     setShowTargetSupplementaryDropdown(false)
+  }
+
+  const openTargetExamPeriodMenu = (field) => {
+    setShowTargetExamYearDropdown(field === 'year')
+    setShowTargetExamGradeDropdown(field === 'grade')
+    setShowTargetExamSemesterDropdown(field === 'semester')
+    setShowTargetExamExamTypeDropdown(field === 'examType')
+    setShowSchoolSidoDropdown(false)
+    setShowSchoolSigunguDropdown(false)
+    setShowSchoolNameDropdown(false)
+    closeNewExamPeriodMenus()
+    setShowTextbookDropdown(false)
+    setShowTextbookCategoryDropdown(false)
+    setShowMockGradeDropdown(false)
+    setShowMockExamDropdown(false)
+    setShowSupplementaryDropdown(false)
+    setShowTargetTextbookCategoryDropdown(false)
+    setShowTargetTextbookDropdown(false)
+    setShowTargetMockGradeDropdown(false)
+    setShowTargetMockExamDropdown(false)
+    setShowTargetSupplementaryDropdown(false)
+  }
+
+  const openNewExamPeriodMenu = (field) => {
+    setShowNewExamYearDropdown(field === 'year')
+    setShowNewExamGradeDropdown(field === 'grade')
+    setShowNewExamSemesterDropdown(field === 'semester')
+    setShowNewExamExamTypeDropdown(field === 'examType')
+    setShowSchoolSidoDropdown(false)
+    setShowSchoolSigunguDropdown(false)
+    setShowSchoolNameDropdown(false)
+    setShowTextbookDropdown(false)
+    setShowTextbookCategoryDropdown(false)
+    setShowMockGradeDropdown(false)
+    setShowMockExamDropdown(false)
+    setShowSupplementaryDropdown(false)
+    closeTargetScopeMenus()
   }
 
   const fetchTextbookCategories = async () => {
@@ -2449,8 +2543,8 @@ function App() {
     setShowMockGradeDropdown(false)
     setShowMockExamDropdown(false)
     setShowSupplementaryDropdown(false)
-    setShowNewExamPeriodDropdown(false)
-    setShowTargetExamPeriodDropdown(false)
+    closeNewExamPeriodMenus()
+    closeTargetExamPeriodMenus()
   }
 
   const handleTargetTextbookCategorySelect = async (category) => {
@@ -2731,11 +2825,11 @@ function App() {
       return
     }
     if (!selectedNewExamPeriod) {
-      setExamModelError('기출 시기별 시험지를 선택해주세요')
+      setExamModelError('기출 시험지의 연도, 학년, 학기, 중간·기말을 모두 선택해주세요')
       return
     }
     if (!selectedTargetExamPeriod) {
-      setExamModelError('예상적중 시기별 시험지를 선택해주세요')
+      setExamModelError('예상적중시험지의 연도, 학년, 학기, 중간·기말을 모두 선택해주세요')
       return
     }
 
@@ -5016,7 +5110,7 @@ function App() {
                           setShowSchoolSidoDropdown(!showSchoolSidoDropdown)
                           setShowSchoolSigunguDropdown(false)
                           setShowSchoolNameDropdown(false)
-                          setShowNewExamPeriodDropdown(false)
+                          closeNewExamPeriodMenus()
                           setShowTextbookDropdown(false)
                           setShowTextbookCategoryDropdown(false)
                           setShowMockGradeDropdown(false)
@@ -5053,7 +5147,7 @@ function App() {
                             setShowSchoolSigunguDropdown(!showSchoolSigunguDropdown)
                             setShowSchoolSidoDropdown(false)
                             setShowSchoolNameDropdown(false)
-                            setShowNewExamPeriodDropdown(false)
+                            closeNewExamPeriodMenus()
                             setShowTextbookDropdown(false)
                           setShowTextbookCategoryDropdown(false)
                           setShowMockGradeDropdown(false)
@@ -5093,7 +5187,7 @@ function App() {
                             setShowSchoolNameDropdown(!showSchoolNameDropdown)
                             setShowSchoolSidoDropdown(false)
                             setShowSchoolSigunguDropdown(false)
-                            setShowNewExamPeriodDropdown(false)
+                            closeNewExamPeriodMenus()
                             setShowTextbookDropdown(false)
                           setShowTextbookCategoryDropdown(false)
                           setShowMockGradeDropdown(false)
@@ -5126,81 +5220,206 @@ function App() {
                       </div>
                     )}
                   </div>
-                  <div className={`new-exam-sheet-select${showNewExamPeriodDropdown ? ' is-open' : ''}`}>
+                  <div className={`new-exam-sheet-select${newExamPeriodMenuOpen ? ' is-open' : ''}`}>
                     <span className="new-exam-school-label">기출 시험지</span>
                     <div className="dropdown-container">
                       <button
+                        type="button"
                         className="select-button"
-                        onClick={() => {
-                          setShowNewExamPeriodDropdown(!showNewExamPeriodDropdown)
-                          setShowSchoolSidoDropdown(false)
-                          setShowSchoolSigunguDropdown(false)
-                          setShowSchoolNameDropdown(false)
-                          setShowTextbookDropdown(false)
-                          setShowTextbookCategoryDropdown(false)
-                          setShowMockGradeDropdown(false)
-                          setShowMockExamDropdown(false)
-                          setShowSupplementaryDropdown(false)
-    closeTargetScopeMenus()
-                        }}
+                        onClick={() => openNewExamPeriodMenu('year')}
                       >
-                        {selectedNewExamPeriod || '시기별'}
+                        {newExamSheetYear ? formatExamSheetYearLabel(newExamSheetYear) : '연도'}
                       </button>
-                      {showNewExamPeriodDropdown && (
+                      {showNewExamYearDropdown && (
                         <div className="dropdown-menu new-exam-period-menu">
-                          {NEW_EXAM_PERIOD_OPTIONS.map((period) => (
+                          {EXAM_SHEET_YEAR_OPTIONS.map((year) => (
                             <div
-                              key={period}
-                              className={`dropdown-item${selectedNewExamPeriod === period ? ' is-selected' : ''}`}
+                              key={`new-year-${year}`}
+                              className={`dropdown-item${newExamSheetYear === year ? ' is-selected' : ''}`}
                               onClick={() => {
-                                setSelectedNewExamPeriod(period)
-                                setShowNewExamPeriodDropdown(false)
+                                setNewExamSheetYear(year)
+                                closeNewExamPeriodMenus()
                               }}
                             >
-                              {period}
+                              {formatExamSheetYearLabel(year)}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="dropdown-container">
+                      <button
+                        type="button"
+                        className="select-button"
+                        onClick={() => openNewExamPeriodMenu('grade')}
+                      >
+                        {newExamSheetGrade || '학년'}
+                      </button>
+                      {showNewExamGradeDropdown && (
+                        <div className="dropdown-menu new-exam-period-menu">
+                          {EXAM_SHEET_GRADE_OPTIONS.map((grade) => (
+                            <div
+                              key={`new-grade-${grade}`}
+                              className={`dropdown-item${newExamSheetGrade === grade ? ' is-selected' : ''}`}
+                              onClick={() => {
+                                setNewExamSheetGrade(grade)
+                                closeNewExamPeriodMenus()
+                              }}
+                            >
+                              {grade}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="dropdown-container">
+                      <button
+                        type="button"
+                        className="select-button"
+                        onClick={() => openNewExamPeriodMenu('semester')}
+                      >
+                        {newExamSheetSemester || '학기'}
+                      </button>
+                      {showNewExamSemesterDropdown && (
+                        <div className="dropdown-menu new-exam-period-menu">
+                          {EXAM_SHEET_SEMESTER_OPTIONS.map((semester) => (
+                            <div
+                              key={`new-semester-${semester}`}
+                              className={`dropdown-item${newExamSheetSemester === semester ? ' is-selected' : ''}`}
+                              onClick={() => {
+                                setNewExamSheetSemester(semester)
+                                closeNewExamPeriodMenus()
+                              }}
+                            >
+                              {semester}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="dropdown-container">
+                      <button
+                        type="button"
+                        className="select-button"
+                        onClick={() => openNewExamPeriodMenu('examType')}
+                      >
+                        {newExamSheetExamType || '중간·기말'}
+                      </button>
+                      {showNewExamExamTypeDropdown && (
+                        <div className="dropdown-menu new-exam-period-menu">
+                          {EXAM_SHEET_EXAM_TYPE_OPTIONS.map((examType) => (
+                            <div
+                              key={`new-exam-type-${examType}`}
+                              className={`dropdown-item${newExamSheetExamType === examType ? ' is-selected' : ''}`}
+                              onClick={() => {
+                                setNewExamSheetExamType(examType)
+                                closeNewExamPeriodMenus()
+                              }}
+                            >
+                              {examType}
                             </div>
                           ))}
                         </div>
                       )}
                     </div>
                   </div>
-                  <div className={`new-exam-sheet-select${showTargetExamPeriodDropdown ? ' is-open' : ''}`}>
+                  <div className={`new-exam-sheet-select${targetExamPeriodMenuOpen ? ' is-open' : ''}`}>
                     <span className="new-exam-school-label">예상적중시험지</span>
                     <div className="dropdown-container">
                       <button
+                        type="button"
                         className="select-button"
-                        onClick={() => {
-                          setShowTargetExamPeriodDropdown(!showTargetExamPeriodDropdown)
-                          setShowSchoolSidoDropdown(false)
-                          setShowSchoolSigunguDropdown(false)
-                          setShowSchoolNameDropdown(false)
-                          setShowNewExamPeriodDropdown(false)
-                          setShowTextbookDropdown(false)
-                          setShowTextbookCategoryDropdown(false)
-                          setShowMockGradeDropdown(false)
-                          setShowMockExamDropdown(false)
-                          setShowSupplementaryDropdown(false)
-                          setShowTargetTextbookCategoryDropdown(false)
-                          setShowTargetTextbookDropdown(false)
-                          setShowTargetMockGradeDropdown(false)
-                          setShowTargetMockExamDropdown(false)
-                          setShowTargetSupplementaryDropdown(false)
-                        }}
+                        onClick={() => openTargetExamPeriodMenu('year')}
                       >
-                        {selectedTargetExamPeriod || '시기별'}
+                        {targetExamSheetYear ? formatExamSheetYearLabel(targetExamSheetYear) : '연도'}
                       </button>
-                      {showTargetExamPeriodDropdown && (
+                      {showTargetExamYearDropdown && (
                         <div className="dropdown-menu new-exam-period-menu">
-                          {NEW_EXAM_PERIOD_OPTIONS.map((period) => (
+                          {EXAM_SHEET_YEAR_OPTIONS.map((year) => (
                             <div
-                              key={`target-${period}`}
-                              className={`dropdown-item${selectedTargetExamPeriod === period ? ' is-selected' : ''}`}
+                              key={`target-year-${year}`}
+                              className={`dropdown-item${targetExamSheetYear === year ? ' is-selected' : ''}`}
                               onClick={() => {
-                                setSelectedTargetExamPeriod(period)
-                                setShowTargetExamPeriodDropdown(false)
+                                setTargetExamSheetYear(year)
+                                closeTargetExamPeriodMenus()
                               }}
                             >
-                              {period}
+                              {formatExamSheetYearLabel(year)}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="dropdown-container">
+                      <button
+                        type="button"
+                        className="select-button"
+                        onClick={() => openTargetExamPeriodMenu('grade')}
+                      >
+                        {targetExamSheetGrade || '학년'}
+                      </button>
+                      {showTargetExamGradeDropdown && (
+                        <div className="dropdown-menu new-exam-period-menu">
+                          {EXAM_SHEET_GRADE_OPTIONS.map((grade) => (
+                            <div
+                              key={`target-grade-${grade}`}
+                              className={`dropdown-item${targetExamSheetGrade === grade ? ' is-selected' : ''}`}
+                              onClick={() => {
+                                setTargetExamSheetGrade(grade)
+                                closeTargetExamPeriodMenus()
+                              }}
+                            >
+                              {grade}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="dropdown-container">
+                      <button
+                        type="button"
+                        className="select-button"
+                        onClick={() => openTargetExamPeriodMenu('semester')}
+                      >
+                        {targetExamSheetSemester || '학기'}
+                      </button>
+                      {showTargetExamSemesterDropdown && (
+                        <div className="dropdown-menu new-exam-period-menu">
+                          {EXAM_SHEET_SEMESTER_OPTIONS.map((semester) => (
+                            <div
+                              key={`target-semester-${semester}`}
+                              className={`dropdown-item${targetExamSheetSemester === semester ? ' is-selected' : ''}`}
+                              onClick={() => {
+                                setTargetExamSheetSemester(semester)
+                                closeTargetExamPeriodMenus()
+                              }}
+                            >
+                              {semester}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="dropdown-container">
+                      <button
+                        type="button"
+                        className="select-button"
+                        onClick={() => openTargetExamPeriodMenu('examType')}
+                      >
+                        {targetExamSheetExamType || '중간·기말'}
+                      </button>
+                      {showTargetExamExamTypeDropdown && (
+                        <div className="dropdown-menu new-exam-period-menu">
+                          {EXAM_SHEET_EXAM_TYPE_OPTIONS.map((examType) => (
+                            <div
+                              key={`target-exam-type-${examType}`}
+                              className={`dropdown-item${targetExamSheetExamType === examType ? ' is-selected' : ''}`}
+                              onClick={() => {
+                                setTargetExamSheetExamType(examType)
+                                closeTargetExamPeriodMenus()
+                              }}
+                            >
+                              {examType}
                             </div>
                           ))}
                         </div>
@@ -5221,7 +5440,7 @@ function App() {
                           setShowSchoolSidoDropdown(false)
                           setShowSchoolSigunguDropdown(false)
                           setShowSchoolNameDropdown(false)
-                          setShowNewExamPeriodDropdown(false)
+                          closeNewExamPeriodMenus()
                           setShowSupplementaryDropdown(false)
     closeTargetScopeMenus()
                         }}
@@ -5259,7 +5478,7 @@ function App() {
                             setShowSchoolSidoDropdown(false)
                             setShowSchoolSigunguDropdown(false)
                             setShowSchoolNameDropdown(false)
-                            setShowNewExamPeriodDropdown(false)
+                            closeNewExamPeriodMenus()
                             setShowSupplementaryDropdown(false)
     closeTargetScopeMenus()
                           }}
@@ -5324,7 +5543,7 @@ function App() {
                           setShowSchoolSidoDropdown(false)
                           setShowSchoolSigunguDropdown(false)
                           setShowSchoolNameDropdown(false)
-                          setShowNewExamPeriodDropdown(false)
+                          closeNewExamPeriodMenus()
                         }}
                       >
                         {selectedTargetTextbookCategory || '분류'}
@@ -5362,7 +5581,7 @@ function App() {
                             setShowSchoolSidoDropdown(false)
                             setShowSchoolSigunguDropdown(false)
                             setShowSchoolNameDropdown(false)
-                            setShowNewExamPeriodDropdown(false)
+                            closeNewExamPeriodMenus()
                           }}
                         >
                           {isTargetTextbookTitlesLoading ? '불러오는 중...' : (selectedTargetTextbookTitle || '제목')}
@@ -5423,7 +5642,7 @@ function App() {
                           setShowSchoolSidoDropdown(false)
                           setShowSchoolSigunguDropdown(false)
                           setShowSchoolNameDropdown(false)
-                          setShowNewExamPeriodDropdown(false)
+                          closeNewExamPeriodMenus()
                           setShowSupplementaryDropdown(false)
     closeTargetScopeMenus()
                         }}
@@ -5485,7 +5704,7 @@ function App() {
                           setShowSchoolSidoDropdown(false)
                           setShowSchoolSigunguDropdown(false)
                           setShowSchoolNameDropdown(false)
-                          setShowNewExamPeriodDropdown(false)
+                          closeNewExamPeriodMenus()
                         }}
                       >
                         {selectedTargetMockExamGrade || '학년'}
@@ -5544,7 +5763,7 @@ function App() {
                           setShowSchoolSidoDropdown(false)
                           setShowSchoolSigunguDropdown(false)
                           setShowSchoolNameDropdown(false)
-                          setShowNewExamPeriodDropdown(false)
+                          closeNewExamPeriodMenus()
                         }}
                       >
                         {selectedSupplementaryBook || '책 이름'}
@@ -5604,7 +5823,7 @@ function App() {
                           setShowSchoolSidoDropdown(false)
                           setShowSchoolSigunguDropdown(false)
                           setShowSchoolNameDropdown(false)
-                          setShowNewExamPeriodDropdown(false)
+                          closeNewExamPeriodMenus()
                         }}
                       >
                         {selectedTargetSupplementaryBook || '책 이름'}

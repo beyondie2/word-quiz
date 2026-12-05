@@ -2,6 +2,7 @@ import express from 'express';
 import pool from '../config/database.js';
 import { trimStringFields } from '../utils/trimHelper.js';
 import { buildExamSheetPdf } from '../utils/examSheetPdf.js';
+import { normalizeExamSheetKey, examSheetKeyAliases } from '../utils/examSheetPeriod.js';
 import { authenticateToken } from '../middleware/auth.js';
 
 const SOURCE_TYPES = ['교과서', '모의고사', '부교재', '자작', '외부지문', '기타'];
@@ -165,7 +166,8 @@ async function questionsForSlot(paper, scopeList, { outside }) {
 // 시험범위에 부교재가 없으면 부교재 문항도 같은 유형이면 연결한다.
 router.get('/build', async (req, res) => {
   const school = String(req.query.school || '').trim();
-  const examSheet = String(req.query.examSheet || '').trim();
+  const examSheet = normalizeExamSheetKey(req.query.examSheet);
+  const examSheetKeys = examSheetKeyAliases(req.query.examSheet);
 
   if (!school || !examSheet) {
     return res.status(400).json({ error: '학교와 시험지를 선택해주세요' });
@@ -177,22 +179,22 @@ router.get('/build', async (req, res) => {
       FROM exam_papers
       WHERE paper_id IS NULL
         AND user_id IS NULL
-        AND school = $1 AND exam_sheet = $2
+        AND school = $1 AND exam_sheet = ANY($2::text[])
       ORDER BY order_no ASC
-    `, [school, examSheet]);
+    `, [school, examSheetKeys]);
 
     if (papersResult.rows.length === 0) {
       papersResult = await pool.query(`
         SELECT order_no, composition_no, sources, source_type, question, answer_format, question_type
         FROM exam_papers
-        WHERE school = $1 AND exam_sheet = $2
+        WHERE school = $1 AND exam_sheet = ANY($2::text[])
           AND paper_id = (
             SELECT MAX(paper_id)
             FROM exam_papers
-            WHERE school = $1 AND exam_sheet = $2 AND paper_id IS NOT NULL
+            WHERE school = $1 AND exam_sheet = ANY($2::text[]) AND paper_id IS NOT NULL
           )
         ORDER BY order_no ASC
-      `, [school, examSheet]);
+      `, [school, examSheetKeys]);
     }
 
     const papers = trimStringFields(papersResult.rows);
@@ -258,7 +260,7 @@ async function answersByQuestionId(items) {
 // 화면 문항으로 시험지를 만들고, answer는 여기서만 읽어 맨 뒤 답지에 넣는다.
 router.post('/pdf', async (req, res) => {
   const school = String(req.body?.school || '').trim();
-  const examSheet = String(req.body?.examSheet || '').trim();
+  const examSheet = normalizeExamSheetKey(req.body?.examSheet);
   const items = req.body?.items;
 
   if (!school || !examSheet) {
@@ -340,7 +342,8 @@ function sameSourceList(stored, incomingJson) {
 // 같은 시험지가 없으면 새 시험지id로 넣는다.
 router.post('/model', authenticateToken, async (req, res) => {
   const school = String(req.body?.school || '').trim();
-  const examSheet = String(req.body?.examSheet || '').trim();
+  const examSheet = normalizeExamSheetKey(req.body?.examSheet);
+  const examSheetKeys = examSheetKeyAliases(req.body?.examSheet);
   const items = req.body?.items;
   const userId = Number(req.user?.id);
 
@@ -405,11 +408,11 @@ router.post('/model', authenticateToken, async (req, res) => {
     const existing = await client.query(
       `SELECT paper_id
        FROM exam_papers
-       WHERE school = $1 AND exam_sheet = $2 AND user_id = $3
+       WHERE school = $1 AND exam_sheet = ANY($2::text[]) AND user_id = $3
          AND paper_id IS NOT NULL
        ORDER BY paper_id
        LIMIT 1`,
-      [school, examSheet, userId]
+      [school, examSheetKeys, userId]
     );
     const existingPaperId = existing.rows[0]?.paper_id ?? null;
 
@@ -423,9 +426,9 @@ router.post('/model', authenticateToken, async (req, res) => {
       const current = await client.query(
         `SELECT id, composition_no, question_type, source_type, sources
          FROM exam_papers
-         WHERE paper_id = $1 AND school = $2 AND exam_sheet = $3 AND user_id = $4
+         WHERE paper_id = $1 AND school = $2 AND exam_sheet = ANY($3::text[]) AND user_id = $4
          ORDER BY order_no, id`,
-        [existingPaperId, school, examSheet, userId]
+        [existingPaperId, school, examSheetKeys, userId]
       );
       const usedIds = new Set();
       let typeUpdated = 0;

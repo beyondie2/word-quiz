@@ -125,7 +125,7 @@ CREATE TABLE IF NOT EXISTS exam_questions (
 CREATE TABLE IF NOT EXISTS exam_papers (
     id SERIAL PRIMARY KEY,
     school VARCHAR(100) NOT NULL,            -- 학교
-    exam_sheet VARCHAR(200) NOT NULL,        -- 시험별시험지
+    exam_sheet VARCHAR(200) NOT NULL,        -- 시험별시험지 (예: 26년2학년2학기중간)
     order_no INTEGER NOT NULL,               -- 순서번호
     composition_no VARCHAR(50) NOT NULL,     -- 구성번호 (숫자, 서답형, 단답형)
     sources TEXT NOT NULL,                   -- 출처들 (시험범위 이름, 쉼표로 구분)
@@ -347,38 +347,38 @@ ON CONFLICT DO NOTHING;
 -- 센텀여고 26학년도 2학년 2학기 중간 시험지
 INSERT INTO exam_papers (school, exam_sheet, order_no, composition_no, sources, answer_format, question_type)
 VALUES
-    ('센텀여고', '26학년도2학년2학기중간', 1, '1', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '객관식', '주제'),
-    ('센텀여고', '26학년도2학년2학기중간', 2, '2', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '일치'),
-    ('센텀여고', '26학년도2학년2학기중간', 3, '서답형 1', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '주관식', '국어영작'),
-    ('센텀여고', '26학년도2학년2학기중간', 4, '3', '외부', '객관식', '어법'),
-    ('센텀여고', '26학년도2학년2학기중간', 5, '4', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '낱말'),
-    ('센텀여고', '26학년도2학년2학기중간', 6, '5', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '제목'),
-    ('센텀여고', '26학년도2학년2학기중간', 7, '단답형 1', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '주관식', '국어낱말'),
-    ('센텀여고', '26학년도2학년2학기중간', 8, '6', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '객관식', '낱말'),
-    ('센텀여고', '26학년도2학년2학기중간', 9, '서답형 2', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '주관식', '국어영작'),
-    ('센텀여고', '26학년도2학년2학기중간', 10, '7', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '삽입'),
-    ('센텀여고', '26학년도2학년2학기중간', 11, '8', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '객관식', '삽입'),
-    ('센텀여고', '26학년도2학년2학기중간', 12, '단답형 2', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '주관식', '주관식요약'),
-    ('센텀여고', '26학년도2학년2학기중간', 13, '9', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '객관식', '어법'),
-    ('센텀여고', '26학년도2학년2학기중간', 14, '서답형 3', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '주관식', '추론영작'),
-    ('센텀여고', '26학년도2학년2학기중간', 15, '10', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '주제'),
-    ('센텀여고', '26학년도2학년2학기중간', 16, '11', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '어법'),
-    ('센텀여고', '26학년도2학년2학기중간', 17, '12', '외부', '객관식', '순서'),
-    ('센텀여고', '26학년도2학년2학기중간', 18, '13', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '객관식', '순서'),
-    ('센텀여고', '26학년도2학년2학기중간', 19, '서답형 4', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '주관식', '국어영작'),
-    ('센텀여고', '26학년도2학년2학기중간', 20, '14', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '빈칸'),
-    ('센텀여고', '26학년도2학년2학기중간', 21, '15', '외부', '객관식', '빈칸'),
-    ('센텀여고', '26학년도2학년2학기중간', 22, '16', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '빈칸'),
-    ('센텀여고', '26학년도2학년2학기중간', 23, '17', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '빈칸'),
-    ('센텀여고', '26학년도2학년2학기중간', 24, '18', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '객관식', '빈칸'),
-    ('센텀여고', '26학년도2학년2학기중간', 25, '19', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '객관식', '빈칸'),
-    ('센텀여고', '26학년도2학년2학기중간', 26, '20', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '객관식', '삽입'),
-    ('센텀여고', '26학년도2학년2학기중간', 27, '서답형 5', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '주관식', '추론영작'),
-    ('센텀여고', '26학년도2학년2학기중간', 28, '21', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '요약'),
-    ('센텀여고', '26학년도2학년2학기중간', 29, '22', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '순서'),
-    ('센텀여고', '26학년도2학년2학기중간', 30, '23', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '요지'),
-    ('센텀여고', '26학년도2학년2학기중간', 31, '24', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '객관식', '요약'),
-    ('센텀여고', '26학년도2학년2학기중간', 32, '서답형 6', '국어영작', '주관식', '국어영작')
+    ('센텀여고', '26년2학년2학기중간', 1, '1', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '객관식', '주제'),
+    ('센텀여고', '26년2학년2학기중간', 2, '2', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '일치'),
+    ('센텀여고', '26년2학년2학기중간', 3, '서답형 1', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '주관식', '국어영작'),
+    ('센텀여고', '26년2학년2학기중간', 4, '3', '외부', '객관식', '어법'),
+    ('센텀여고', '26년2학년2학기중간', 5, '4', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '낱말'),
+    ('센텀여고', '26년2학년2학기중간', 6, '5', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '제목'),
+    ('센텀여고', '26년2학년2학기중간', 7, '단답형 1', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '주관식', '국어낱말'),
+    ('센텀여고', '26년2학년2학기중간', 8, '6', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '객관식', '낱말'),
+    ('센텀여고', '26년2학년2학기중간', 9, '서답형 2', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '주관식', '국어영작'),
+    ('센텀여고', '26년2학년2학기중간', 10, '7', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '삽입'),
+    ('센텀여고', '26년2학년2학기중간', 11, '8', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '객관식', '삽입'),
+    ('센텀여고', '26년2학년2학기중간', 12, '단답형 2', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '주관식', '주관식요약'),
+    ('센텀여고', '26년2학년2학기중간', 13, '9', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '객관식', '어법'),
+    ('센텀여고', '26년2학년2학기중간', 14, '서답형 3', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '주관식', '추론영작'),
+    ('센텀여고', '26년2학년2학기중간', 15, '10', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '주제'),
+    ('센텀여고', '26년2학년2학기중간', 16, '11', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '어법'),
+    ('센텀여고', '26년2학년2학기중간', 17, '12', '외부', '객관식', '순서'),
+    ('센텀여고', '26년2학년2학기중간', 18, '13', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '객관식', '순서'),
+    ('센텀여고', '26년2학년2학기중간', 19, '서답형 4', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '주관식', '국어영작'),
+    ('센텀여고', '26년2학년2학기중간', 20, '14', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '빈칸'),
+    ('센텀여고', '26년2학년2학기중간', 21, '15', '외부', '객관식', '빈칸'),
+    ('센텀여고', '26년2학년2학기중간', 22, '16', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '빈칸'),
+    ('센텀여고', '26년2학년2학기중간', 23, '17', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '빈칸'),
+    ('센텀여고', '26년2학년2학기중간', 24, '18', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '객관식', '빈칸'),
+    ('센텀여고', '26년2학년2학기중간', 25, '19', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '객관식', '빈칸'),
+    ('센텀여고', '26년2학년2학기중간', 26, '20', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '객관식', '삽입'),
+    ('센텀여고', '26년2학년2학기중간', 27, '서답형 5', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '주관식', '추론영작'),
+    ('센텀여고', '26년2학년2학기중간', 28, '21', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '요약'),
+    ('센텀여고', '26년2학년2학기중간', 29, '22', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '순서'),
+    ('센텀여고', '26년2학년2학기중간', 30, '23', 'Lesson 2 The Future on Our Plates,Lesson 3 Mathematics Is More Than Just Numbers,Lesson 4 Colorful Stories of Colors', '객관식', '요지'),
+    ('센텀여고', '26년2학년2학기중간', 31, '24', '2024학년도 10월 고2 전국연합학력평가,2025학년도 10월 고2 전국연합학력평가,2026학년도 10월 고2 전국연합학력평가', '객관식', '요약'),
+    ('센텀여고', '26년2학년2학기중간', 32, '서답형 6', '국어영작', '주관식', '국어영작')
 ON CONFLICT (school, exam_sheet, order_no) WHERE paper_id IS NULL DO NOTHING;
 
 -- 샘플 시험지의 출처 구분. 이미 값이 있으면 건드리지 않는다.

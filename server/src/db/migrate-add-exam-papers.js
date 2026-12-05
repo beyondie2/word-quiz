@@ -3,7 +3,7 @@ import pool from '../config/database.js';
 const TEXTBOOK = '지학(신상근)2고2과,지학(신상근)2고3과,지학(신상근)2고4과';
 const MOCK = '24년10월2,25년10월2,26년10월2';
 const SCHOOL = '센텀여고';
-const EXAM_SHEET = '26학년도2학년2학기중간';
+const EXAM_SHEET = '26년2학년2학기중간';
 
 // 순서번호, 구성번호, 출처들, 객주, 유형
 const SEED_ROWS = [

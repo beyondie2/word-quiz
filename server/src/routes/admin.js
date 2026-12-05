@@ -3,6 +3,7 @@ import multer from 'multer';
 import XLSX from 'xlsx';
 import pool from '../config/database.js';
 import { trimStringFields } from '../utils/trimHelper.js';
+import { normalizeExamSheetKey } from '../utils/examSheetPeriod.js';
 
 // 파일 업로드 설정 (메모리 저장)
 const upload = multer({ 
@@ -1184,7 +1185,7 @@ router.post('/exam-papers/upload', upload.single('file'), async (req, res) => {
       const rowNum = i + 2;
 
       const school = examQuestionCell(row, EXAM_PAPER_COLUMNS.school);
-      const exam_sheet = examQuestionCell(row, EXAM_PAPER_COLUMNS.exam_sheet);
+      const exam_sheet = normalizeExamSheetKey(examQuestionCell(row, EXAM_PAPER_COLUMNS.exam_sheet));
       const order_no = examPaperOrderNo(row);
       const composition_no = examQuestionCell(row, EXAM_PAPER_COLUMNS.composition_no);
       const sources = examQuestionCell(row, EXAM_PAPER_COLUMNS.sources);
