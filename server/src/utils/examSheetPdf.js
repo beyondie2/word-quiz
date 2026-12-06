@@ -464,15 +464,34 @@ function drawDoubleRule(doc) {
   doc.y = lineY + 18;
 }
 
-function drawTitle(doc, school, examSheet) {
+function pastExamSheetForTitle(referenceExamSheet, examSheet) {
+  const ref = cleanText(referenceExamSheet).trim();
+  const sheet = cleanText(examSheet).trim();
+  return ref || sheet;
+}
+
+function showsTargetExamSheetLine(referenceExamSheet, examSheet) {
+  const ref = cleanText(referenceExamSheet).trim();
+  const sheet = cleanText(examSheet).trim();
+  return Boolean(ref && sheet && ref !== sheet);
+}
+
+function drawTitle(doc, school, examSheet, referenceExamSheet) {
   const x = doc.page.margins.left;
   const width = contentWidth(doc);
+  const safeSchool = cleanText(school);
+  const safeSheet = cleanText(examSheet);
+  const pastLabel = pastExamSheetForTitle(referenceExamSheet, safeSheet);
 
   doc.font(FONT.bold).fontSize(16).fillColor('#000000');
-  doc.text(`학교 : ${school}`, x, doc.y, { width });
+  doc.text(`학교 : ${safeSchool}`, x, doc.y, { width });
   doc.moveDown(0.35);
   doc.font(FONT.regular).fontSize(12.5).fillColor('#000000');
-  doc.text(`기준이 되는 기출 시험지 : ${examSheet}`, x, doc.y, { width });
+  doc.text(`기준이 되는 기출 시험지 : ${pastLabel}`, x, doc.y, { width });
+  if (showsTargetExamSheetLine(referenceExamSheet, safeSheet)) {
+    doc.moveDown(0.2);
+    doc.text(`예상 적중 시험지 : ${safeSheet}`, x, doc.y, { width });
+  }
   doc.moveDown(0.55);
   drawDoubleRule(doc);
 }
@@ -607,27 +626,34 @@ function drawLabeledBody(doc, label, body) {
   doc.x = x;
 }
 
-function drawAnswerTitle(doc, school, examSheet) {
+function drawAnswerTitle(doc, school, examSheet, referenceExamSheet) {
   const x = doc.page.margins.left;
   const width = contentWidth(doc);
+  const safeSchool = cleanText(school);
+  const safeSheet = cleanText(examSheet);
+  const pastLabel = pastExamSheetForTitle(referenceExamSheet, safeSheet);
 
   doc.font(FONT.bold).fontSize(16).fillColor('#000000');
   doc.text('답지', x, doc.y, { width });
   doc.moveDown(0.35);
   doc.font(FONT.regular).fontSize(12.5).fillColor('#000000');
-  doc.text(`학교 : ${school}`, x, doc.y, { width });
+  doc.text(`학교 : ${safeSchool}`, x, doc.y, { width });
   doc.moveDown(0.2);
-  doc.text(`기준이 되는 기출 시험지 : ${examSheet}`, x, doc.y, { width });
+  doc.text(`기준이 되는 기출 시험지 : ${pastLabel}`, x, doc.y, { width });
+  if (showsTargetExamSheetLine(referenceExamSheet, safeSheet)) {
+    doc.moveDown(0.2);
+    doc.text(`예상 적중 시험지 : ${safeSheet}`, x, doc.y, { width });
+  }
   doc.moveDown(0.55);
   drawDoubleRule(doc);
 }
 
-function drawAnswerSheet(doc, school, examSheet, items) {
+function drawAnswerSheet(doc, school, examSheet, referenceExamSheet, items) {
   const before = doc.bufferedPageRange();
   const answerPageStart = before.start + before.count;
 
   doc.addPage();
-  drawAnswerTitle(doc, school, examSheet);
+  drawAnswerTitle(doc, school, examSheet, referenceExamSheet);
 
   items.forEach((item) => {
     const needed = measureLabeledBody(
@@ -646,8 +672,9 @@ function drawAnswerSheet(doc, school, examSheet, items) {
   return answerPageStart;
 }
 
-function drawPageFurniture(doc, school, examSheet, answerPageStart) {
+function drawPageFurniture(doc, school, examSheet, referenceExamSheet, answerPageStart) {
   const range = doc.bufferedPageRange();
+  const pastLabel = pastExamSheetForTitle(referenceExamSheet, examSheet);
 
   for (let i = range.start; i < range.start + range.count; i += 1) {
     doc.switchToPage(i);
@@ -662,8 +689,8 @@ function drawPageFurniture(doc, school, examSheet, answerPageStart) {
 
     if (pageNo > 1 && i !== answerPageStart) {
       const header = isLaterAnswerPage
-        ? `학교 : ${school}    기준이 되는 기출 시험지 : ${examSheet}    답지`
-        : `학교 : ${school}    기준이 되는 기출 시험지 : ${examSheet}`;
+        ? `학교 : ${school}    기준이 되는 기출 시험지 : ${pastLabel}    답지`
+        : `학교 : ${school}    기준이 되는 기출 시험지 : ${pastLabel}`;
       doc.font(FONT.regular).fontSize(9).fillColor('#222222');
       doc.text(header, PAGE_MARGIN.left, 30, {
         width: width - PAGE_MARGIN.left - PAGE_MARGIN.right,
@@ -1005,7 +1032,7 @@ export function buildExamAnalysisPdf({ school, examSheet, items, fontDirs } = {}
   });
 }
 
-export function buildExamSheetPdf({ school, examSheet, items, fontDirs } = {}) {
+export function buildExamSheetPdf({ school, examSheet, referenceExamSheet, items, fontDirs } = {}) {
   const fonts = resolveExamPdfFonts(fontDirs ? { dirs: fontDirs } : {});
   embedUnicode = fonts.embedUnicode !== false && Boolean(fonts.regular);
   const normalized = (Array.isArray(items) ? items : []).slice(0, 300).map((item) => ({
@@ -1037,7 +1064,8 @@ export function buildExamSheetPdf({ school, examSheet, items, fontDirs } = {}) {
       applyFonts(doc, fonts);
       const safeSchool = cleanText(school);
       const safeSheet = cleanText(examSheet);
-      drawTitle(doc, safeSchool, safeSheet);
+      const safeReference = cleanText(referenceExamSheet).trim();
+      drawTitle(doc, safeSchool, safeSheet, safeReference);
 
       normalized.forEach((item) => {
         const needed = measureItem(doc, item, contentWidth(doc));
@@ -1046,9 +1074,9 @@ export function buildExamSheetPdf({ school, examSheet, items, fontDirs } = {}) {
       });
 
       const answerPageStart = normalized.length > 0
-        ? drawAnswerSheet(doc, safeSchool, safeSheet, normalized)
+        ? drawAnswerSheet(doc, safeSchool, safeSheet, safeReference, normalized)
         : null;
-      drawPageFurniture(doc, safeSchool, safeSheet, answerPageStart);
+      drawPageFurniture(doc, safeSchool, safeSheet, safeReference, answerPageStart);
       doc.end();
     } catch (error) {
       reject(error);

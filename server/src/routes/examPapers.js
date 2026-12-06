@@ -175,7 +175,7 @@ router.get('/build', async (req, res) => {
 
   try {
     let papersResult = await pool.query(`
-      SELECT order_no, composition_no, sources, source_type, question, answer_format, question_type
+      SELECT order_no, composition_no, sources, source_type, question, answer_format, question_type, reference_exam_sheet
       FROM exam_papers
       WHERE paper_id IS NULL
         AND user_id IS NULL
@@ -185,7 +185,7 @@ router.get('/build', async (req, res) => {
 
     if (papersResult.rows.length === 0) {
       papersResult = await pool.query(`
-        SELECT order_no, composition_no, sources, source_type, question, answer_format, question_type
+        SELECT order_no, composition_no, sources, source_type, question, answer_format, question_type, reference_exam_sheet
         FROM exam_papers
         WHERE school = $1 AND exam_sheet = ANY($2::text[])
           AND paper_id = (
@@ -198,6 +198,14 @@ router.get('/build', async (req, res) => {
     }
 
     const papers = trimStringFields(papersResult.rows);
+    let referenceExamSheet = '';
+    for (const paper of papers) {
+      const ref = normalizeExamSheetKey(paper.reference_exam_sheet);
+      if (ref) {
+        referenceExamSheet = ref;
+        break;
+      }
+    }
     const outsideScopes = await blockedScopesForOutside(papers);
     const usedQuestionIds = new Set();
     const items = [];
@@ -229,7 +237,12 @@ router.get('/build', async (req, res) => {
       });
     }
 
-    res.json({ school, examSheet, items });
+    res.json({
+      school,
+      examSheet,
+      referenceExamSheet: referenceExamSheet || null,
+      items,
+    });
   } catch (error) {
     console.error('Error building exam paper:', error);
     res.status(500).json({ error: '시험 문제를 만들지 못했습니다' });
@@ -261,6 +274,7 @@ async function answersByQuestionId(items) {
 router.post('/pdf', async (req, res) => {
   const school = String(req.body?.school || '').trim();
   const examSheet = normalizeExamSheetKey(req.body?.examSheet);
+  const referenceExamSheet = normalizeExamSheetKey(req.body?.referenceExamSheet);
   const items = req.body?.items;
 
   if (!school || !examSheet) {
@@ -287,7 +301,12 @@ router.post('/pdf', async (req, res) => {
         answer: answer ?? ''
       };
     });
-    const pdf = await buildExamSheetPdf({ school, examSheet, items: pdfItems });
+    const pdf = await buildExamSheetPdf({
+      school,
+      examSheet,
+      referenceExamSheet: referenceExamSheet || null,
+      items: pdfItems,
+    });
     const filename = `${school}_${examSheet}.pdf`.replace(/[\\/:*?"<>|]/g, '_');
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader(

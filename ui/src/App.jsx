@@ -318,6 +318,7 @@ function App() {
   const [examSheets, setExamSheets] = useState([])
   const [selectedExamSheet, setSelectedExamSheet] = useState('')
   const [showExamSheetDropdown, setShowExamSheetDropdown] = useState(false)
+  const [generatedExamReferenceSheet, setGeneratedExamReferenceSheet] = useState('')
   const [generatedExamItems, setGeneratedExamItems] = useState([])
   const [isGeneratingExam, setIsGeneratingExam] = useState(false)
   const [isDownloadingExam, setIsDownloadingExam] = useState(false)
@@ -2912,31 +2913,6 @@ function App() {
     }
   }
 
-  const handleResaveExamModel = async () => {
-    if (isSavingExamModel || isAnalyzingNewExam) return
-    setExamModelMessage('')
-    setExamModelError('')
-
-    if (!selectedSchoolName) {
-      setExamModelError('학교를 선택해주세요')
-      return
-    }
-    if (!selectedNewExamPeriod) {
-      setExamModelError('기출 시험지의 연도, 학년, 학기, 중간·기말을 모두 선택해주세요')
-      return
-    }
-    if (!selectedTargetExamPeriod) {
-      setExamModelError('예상적중시험지의 연도, 학년, 학기, 중간·기말을 모두 선택해주세요')
-      return
-    }
-    if (newExamAnalysis.length === 0) {
-      setExamModelError('먼저 시험지를 분석해주세요')
-      return
-    }
-
-    await persistExamModel(newExamAnalysis)
-  }
-
   const handleExamSchoolSelect = async (school) => {
     setIsNewExamMode(false)
     setSelectedExamSchool(school)
@@ -2945,6 +2921,7 @@ function App() {
     setExamSheets([])
     setShowExamSheetDropdown(false)
     setGeneratedExamItems([])
+    setGeneratedExamReferenceSheet('')
     setExamGenerateError('')
     setExamPdfError('')
     setIsGeneratingExam(false)
@@ -2963,6 +2940,7 @@ function App() {
     setSelectedExamSheet(examSheet)
     setShowExamSheetDropdown(false)
     setGeneratedExamItems([])
+    setGeneratedExamReferenceSheet('')
     setExamGenerateError('')
     setExamPdfError('')
 
@@ -2983,6 +2961,7 @@ function App() {
         return
       }
 
+      setGeneratedExamReferenceSheet(data.referenceExamSheet || '')
       setGeneratedExamItems((data.items || []).map((item) => {
         const screenItem = { ...item }
         delete screenItem.answer
@@ -3011,6 +2990,7 @@ function App() {
         body: JSON.stringify({
           school: selectedExamSchool,
           examSheet: selectedExamSheet,
+          referenceExamSheet: generatedExamReferenceSheet || null,
           items: generatedExamItems
         })
       })
@@ -6039,14 +6019,6 @@ function App() {
                       >
                         {isDownloadingAnalysis ? 'PDF 만드는 중...' : 'PDF로 받기'}
                       </button>
-                      <button
-                        type="button"
-                        className="select-button new-exam-model-button"
-                        onClick={handleResaveExamModel}
-                        disabled={isSavingExamModel || isAnalyzingNewExam}
-                      >
-                        {isSavingExamModel ? '저장 중...' : '수정 내용 저장'}
-                      </button>
                     </div>
                     {analysisPdfError && <p className="exam-generate-error">{analysisPdfError}</p>}
                     {examModelError && <p className="exam-generate-error">{examModelError}</p>}
@@ -6091,7 +6063,12 @@ function App() {
                     <article className="exam-sheet">
                       <header className="exam-sheet-head">
                         <p className="exam-sheet-school">학교 : {selectedExamSchool}</p>
-                        <p className="exam-sheet-base">기준이 되는 기출 시험지 : {selectedExamSheet}</p>
+                        <p className="exam-sheet-base">
+                          기준이 되는 기출 시험지 : {generatedExamReferenceSheet || selectedExamSheet}
+                        </p>
+                        {generatedExamReferenceSheet && (
+                          <p className="exam-sheet-base">예상 적중 시험지 : {selectedExamSheet}</p>
+                        )}
                       </header>
                       {generatedExamItems.map((item) => {
                         const questionParts = splitExamQuestion(item.question)
