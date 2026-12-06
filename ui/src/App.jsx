@@ -76,6 +76,18 @@ function splitExamQuestion(question) {
   return { first: body.slice(0, newline), rest: body.slice(newline + 1) }
 }
 
+function examTargetScopeRows(targetScopes) {
+  if (!targetScopes) return []
+  const rows = []
+  const textbook = Array.isArray(targetScopes.textbook) ? targetScopes.textbook : []
+  const mockExams = Array.isArray(targetScopes.mockExams) ? targetScopes.mockExams : []
+  const supplementary = Array.isArray(targetScopes.supplementary) ? targetScopes.supplementary : []
+  if (textbook.length > 0) rows.push({ key: 'textbook', label: '교과서', text: textbook.join(', ') })
+  if (mockExams.length > 0) rows.push({ key: 'mock', label: '모의고사', text: mockExams.join(', ') })
+  if (supplementary.length > 0) rows.push({ key: 'supp', label: '부교재', text: supplementary.join(', ') })
+  return rows
+}
+
 function examRichText(text) {
   const source = String(text ?? '')
   const nodes = []
@@ -319,6 +331,11 @@ function App() {
   const [selectedExamSheet, setSelectedExamSheet] = useState('')
   const [showExamSheetDropdown, setShowExamSheetDropdown] = useState(false)
   const [generatedExamReferenceSheet, setGeneratedExamReferenceSheet] = useState('')
+  const [generatedExamTargetScopes, setGeneratedExamTargetScopes] = useState({
+    textbook: [],
+    mockExams: [],
+    supplementary: [],
+  })
   const [generatedExamItems, setGeneratedExamItems] = useState([])
   const [isGeneratingExam, setIsGeneratingExam] = useState(false)
   const [isDownloadingExam, setIsDownloadingExam] = useState(false)
@@ -2922,6 +2939,7 @@ function App() {
     setShowExamSheetDropdown(false)
     setGeneratedExamItems([])
     setGeneratedExamReferenceSheet('')
+    setGeneratedExamTargetScopes({ textbook: [], mockExams: [], supplementary: [] })
     setExamGenerateError('')
     setExamPdfError('')
     setIsGeneratingExam(false)
@@ -2941,6 +2959,7 @@ function App() {
     setShowExamSheetDropdown(false)
     setGeneratedExamItems([])
     setGeneratedExamReferenceSheet('')
+    setGeneratedExamTargetScopes({ textbook: [], mockExams: [], supplementary: [] })
     setExamGenerateError('')
     setExamPdfError('')
 
@@ -2962,6 +2981,11 @@ function App() {
       }
 
       setGeneratedExamReferenceSheet(data.referenceExamSheet || '')
+      setGeneratedExamTargetScopes({
+        textbook: data.targetScopes?.textbook || [],
+        mockExams: data.targetScopes?.mockExams || [],
+        supplementary: data.targetScopes?.supplementary || [],
+      })
       setGeneratedExamItems((data.items || []).map((item) => {
         const screenItem = { ...item }
         delete screenItem.answer
@@ -2991,6 +3015,7 @@ function App() {
           school: selectedExamSchool,
           examSheet: selectedExamSheet,
           referenceExamSheet: generatedExamReferenceSheet || null,
+          targetScopes: generatedExamTargetScopes,
           items: generatedExamItems
         })
       })
@@ -6067,7 +6092,14 @@ function App() {
                           기준이 되는 기출 시험지 : {generatedExamReferenceSheet || selectedExamSheet}
                         </p>
                         {generatedExamReferenceSheet && (
-                          <p className="exam-sheet-base">예상 적중 시험지 : {selectedExamSheet}</p>
+                          <>
+                            <p className="exam-sheet-base">예상 적중 시험지 : {selectedExamSheet}</p>
+                            {examTargetScopeRows(generatedExamTargetScopes).map((row) => (
+                              <p key={row.key} className="exam-sheet-scope">
+                                {row.label} : {row.text}
+                              </p>
+                            ))}
+                          </>
                         )}
                       </header>
                       {generatedExamItems.map((item) => {

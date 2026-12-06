@@ -1942,6 +1942,13 @@
   line-height: 1.5;
 }
 
+.create-problem-area .exam-sheet-scope {
+  margin: 6px 0 0;
+  font-size: 0.98rem;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
 .exam-sheet-item {
   margin: 0 0 22px;
 }

@@ -105,6 +105,32 @@ function collectPaperScopes(papers) {
   return [...scopes];
 }
 
+function aggregateTargetScopesByType(papers) {
+  const textbook = new Set();
+  const mockExams = new Set();
+  const supplementary = new Set();
+
+  for (const paper of papers) {
+    const type = String(paper.source_type || '').trim();
+    const sources = parseSources(paper.sources);
+    let bucket = null;
+    if (type === '교과서') bucket = textbook;
+    else if (type === '모의고사') bucket = mockExams;
+    else if (type === '부교재') bucket = supplementary;
+    if (!bucket) continue;
+    for (const source of sources) {
+      const text = String(source).trim();
+      if (text) bucket.add(text);
+    }
+  }
+
+  return {
+    textbook: [...textbook],
+    mockExams: [...mockExams],
+    supplementary: [...supplementary],
+  };
+}
+
 // 기타 문항이 피해야 할 범위.
 // 시험지에 있는 교과서는 그 책의 모든 단원을 뺀다.
 // 시험지에 있는 부교재는 그 책만 뺀다. 시험범위에 부교재가 없으면 부교재 문항은 모두 연결할 수 있다.
@@ -241,6 +267,7 @@ router.get('/build', async (req, res) => {
       school,
       examSheet,
       referenceExamSheet: referenceExamSheet || null,
+      targetScopes: aggregateTargetScopesByType(papers),
       items,
     });
   } catch (error) {
@@ -301,10 +328,12 @@ router.post('/pdf', async (req, res) => {
         answer: answer ?? ''
       };
     });
+    const targetScopes = req.body?.targetScopes;
     const pdf = await buildExamSheetPdf({
       school,
       examSheet,
       referenceExamSheet: referenceExamSheet || null,
+      targetScopes: targetScopes && typeof targetScopes === 'object' ? targetScopes : null,
       items: pdfItems,
     });
     const filename = `${school}_${examSheet}.pdf`.replace(/[\\/:*?"<>|]/g, '_');

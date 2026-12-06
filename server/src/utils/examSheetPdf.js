@@ -476,7 +476,39 @@ function showsTargetExamSheetLine(referenceExamSheet, examSheet) {
   return Boolean(ref && sheet && ref !== sheet);
 }
 
-function drawTitle(doc, school, examSheet, referenceExamSheet) {
+function normalizeTargetScopes(targetScopes) {
+  if (!targetScopes || typeof targetScopes !== 'object') {
+    return { textbook: [], mockExams: [], supplementary: [] };
+  }
+  const list = (value) => (Array.isArray(value) ? value : [])
+    .map((item) => cleanText(item).trim())
+    .filter(Boolean);
+  return {
+    textbook: list(targetScopes.textbook),
+    mockExams: list(targetScopes.mockExams),
+    supplementary: list(targetScopes.supplementary),
+  };
+}
+
+function drawTargetScopeLines(doc, targetScopes, x, width) {
+  const scopes = normalizeTargetScopes(targetScopes);
+  const rows = [
+    ['교과서', scopes.textbook],
+    ['모의고사', scopes.mockExams],
+    ['부교재', scopes.supplementary],
+  ];
+  let drew = false;
+  for (const [label, items] of rows) {
+    if (items.length === 0) continue;
+    if (!drew) doc.moveDown(0.15);
+    doc.moveDown(0.12);
+    doc.text(`${label} : ${items.join(', ')}`, x, doc.y, { width, lineGap: 2 });
+    drew = true;
+  }
+  if (drew) doc.moveDown(0.1);
+}
+
+function drawTitle(doc, school, examSheet, referenceExamSheet, targetScopes) {
   const x = doc.page.margins.left;
   const width = contentWidth(doc);
   const safeSchool = cleanText(school);
@@ -491,6 +523,7 @@ function drawTitle(doc, school, examSheet, referenceExamSheet) {
   if (showsTargetExamSheetLine(referenceExamSheet, safeSheet)) {
     doc.moveDown(0.2);
     doc.text(`예상 적중 시험지 : ${safeSheet}`, x, doc.y, { width });
+    drawTargetScopeLines(doc, targetScopes, x, width);
   }
   doc.moveDown(0.55);
   drawDoubleRule(doc);
@@ -626,7 +659,7 @@ function drawLabeledBody(doc, label, body) {
   doc.x = x;
 }
 
-function drawAnswerTitle(doc, school, examSheet, referenceExamSheet) {
+function drawAnswerTitle(doc, school, examSheet, referenceExamSheet, targetScopes) {
   const x = doc.page.margins.left;
   const width = contentWidth(doc);
   const safeSchool = cleanText(school);
@@ -643,17 +676,18 @@ function drawAnswerTitle(doc, school, examSheet, referenceExamSheet) {
   if (showsTargetExamSheetLine(referenceExamSheet, safeSheet)) {
     doc.moveDown(0.2);
     doc.text(`예상 적중 시험지 : ${safeSheet}`, x, doc.y, { width });
+    drawTargetScopeLines(doc, targetScopes, x, width);
   }
   doc.moveDown(0.55);
   drawDoubleRule(doc);
 }
 
-function drawAnswerSheet(doc, school, examSheet, referenceExamSheet, items) {
+function drawAnswerSheet(doc, school, examSheet, referenceExamSheet, targetScopes, items) {
   const before = doc.bufferedPageRange();
   const answerPageStart = before.start + before.count;
 
   doc.addPage();
-  drawAnswerTitle(doc, school, examSheet, referenceExamSheet);
+  drawAnswerTitle(doc, school, examSheet, referenceExamSheet, targetScopes);
 
   items.forEach((item) => {
     const needed = measureLabeledBody(
@@ -1032,7 +1066,7 @@ export function buildExamAnalysisPdf({ school, examSheet, items, fontDirs } = {}
   });
 }
 
-export function buildExamSheetPdf({ school, examSheet, referenceExamSheet, items, fontDirs } = {}) {
+export function buildExamSheetPdf({ school, examSheet, referenceExamSheet, targetScopes, items, fontDirs } = {}) {
   const fonts = resolveExamPdfFonts(fontDirs ? { dirs: fontDirs } : {});
   embedUnicode = fonts.embedUnicode !== false && Boolean(fonts.regular);
   const normalized = (Array.isArray(items) ? items : []).slice(0, 300).map((item) => ({
@@ -1065,7 +1099,8 @@ export function buildExamSheetPdf({ school, examSheet, referenceExamSheet, items
       const safeSchool = cleanText(school);
       const safeSheet = cleanText(examSheet);
       const safeReference = cleanText(referenceExamSheet).trim();
-      drawTitle(doc, safeSchool, safeSheet, safeReference);
+      const safeScopes = normalizeTargetScopes(targetScopes);
+      drawTitle(doc, safeSchool, safeSheet, safeReference, safeScopes);
 
       normalized.forEach((item) => {
         const needed = measureItem(doc, item, contentWidth(doc));
@@ -1074,7 +1109,7 @@ export function buildExamSheetPdf({ school, examSheet, referenceExamSheet, items
       });
 
       const answerPageStart = normalized.length > 0
-        ? drawAnswerSheet(doc, safeSchool, safeSheet, safeReference, normalized)
+        ? drawAnswerSheet(doc, safeSchool, safeSheet, safeReference, safeScopes, normalized)
         : null;
       drawPageFurniture(doc, safeSchool, safeSheet, safeReference, answerPageStart);
       doc.end();
