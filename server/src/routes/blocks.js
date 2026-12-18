@@ -124,7 +124,7 @@ router.post('/interpret/blocks', async (req, res) => {
 
   try {
     const result = await judgeInterpretation({
-      maxTokens: 256,
+      maxTokens: 2048,
       schema: blockJudgeSchema,
       system: [
         '당신은 한국 고등학교 영어 수업의 의미 블럭 해석을 채점합니다.',
@@ -162,7 +162,7 @@ router.post('/interpret/sentence', async (req, res) => {
 
   try {
     const result = await judgeInterpretation({
-      maxTokens: 64,
+      maxTokens: 2048,
       schema: sentenceJudgeSchema,
       system: [
         '당신은 한국 고등학교 영어 수업의 문장 해석을 채점합니다.',
