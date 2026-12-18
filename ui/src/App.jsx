@@ -38,6 +38,15 @@ function fitExamQuestionField(element) {
   element.style.height = `${element.scrollHeight + border}px`
 }
 
+function splitMeaningBlocks(english) {
+  const parts = String(english ?? '').split('/').map((part) => part.trim())
+  return parts.length > 0 ? parts : ['']
+}
+
+function englishPassage(english) {
+  return String(english ?? '').replace(/\//g, ' ').replace(/\s+/g, ' ').trim()
+}
+
 function examCompositionLabel(compositionNo) {
   const value = String(compositionNo ?? '').trim()
   if (!value) return ''
@@ -358,6 +367,26 @@ function App() {
   const [showBlockwritingModal, setShowBlockwritingModal] = useState(false)
   const [blockwritingModalType, setBlockwritingModalType] = useState('') // 'incorrect' | 'success' | 'lessonComplete'
   const [blockwritingModalContent, setBlockwritingModalContent] = useState({ correctAnswer: '' })
+
+  // 블럭 해석
+  const [blockInterpretBooks, setBlockInterpretBooks] = useState([])
+  const [selectedBlockInterpretBook, setSelectedBlockInterpretBook] = useState('')
+  const [showBlockInterpretBookDropdown, setShowBlockInterpretBookDropdown] = useState(false)
+  const [blockInterpretLessons, setBlockInterpretLessons] = useState([])
+  const [selectedBlockInterpretLesson, setSelectedBlockInterpretLesson] = useState('')
+  const [showBlockInterpretLessonDropdown, setShowBlockInterpretLessonDropdown] = useState(false)
+  const [blockInterpretSentences, setBlockInterpretSentences] = useState([])
+  const [blockInterpretIndex, setBlockInterpretIndex] = useState(0)
+  const [blockInterpretAnswers, setBlockInterpretAnswers] = useState([])
+  const [blockInterpretMarks, setBlockInterpretMarks] = useState([])
+  const [blockInterpretSentenceAnswer, setBlockInterpretSentenceAnswer] = useState('')
+  const [blockInterpretSentenceMark, setBlockInterpretSentenceMark] = useState('')
+  const [blockInterpretTranslations, setBlockInterpretTranslations] = useState([])
+  const [blockInterpretChecking, setBlockInterpretChecking] = useState('')
+  const [blockInterpretError, setBlockInterpretError] = useState('')
+  const [showBlockInterpretComplete, setShowBlockInterpretComplete] = useState(false)
+  const blockInterpretAdvanceRef = useRef(null)
+  const blockInterpretSentenceRef = useRef(null)
 
   // web book 학습 관련 상태
   const [webbookBooks, setWebbookBooks] = useState([])
@@ -2115,6 +2144,23 @@ function App() {
     }
   }, [activeTab, isVerified])
 
+  useEffect(() => {
+    if (activeTab === 'blockInterpret' && isVerified) {
+      fetchBlockInterpretBooks()
+    }
+  }, [activeTab, isVerified])
+
+  useEffect(() => () => {
+    if (blockInterpretAdvanceRef.current) clearTimeout(blockInterpretAdvanceRef.current)
+  }, [])
+
+  useEffect(() => {
+    const ready = blockInterpretMarks.length > 0 && blockInterpretMarks.every((mark) => mark === 'correct')
+    if (ready && blockInterpretSentenceMark !== 'correct') {
+      blockInterpretSentenceRef.current?.focus()
+    }
+  }, [blockInterpretMarks, blockInterpretSentenceMark, blockInterpretIndex])
+
   // 문제 만들기 탭 활성화 시 학교 목록 조회
   useEffect(() => {
     if (activeTab === 'createProblem' && isVerified) {
@@ -3651,6 +3697,193 @@ function App() {
     resetWebbookPracticeState()
   }
 
+  const clearBlockInterpretAdvance = () => {
+    if (blockInterpretAdvanceRef.current) {
+      clearTimeout(blockInterpretAdvanceRef.current)
+      blockInterpretAdvanceRef.current = null
+    }
+  }
+
+  const fetchBlockInterpretBooks = async () => {
+    try {
+      const response = await fetch(`${API_BASE}/blocks/books`)
+      const data = await response.json()
+      setBlockInterpretBooks(data.books || [])
+    } catch (error) {
+      console.error('Error fetching block interpret books:', error)
+    }
+  }
+
+  const resetBlockInterpretSentence = (sentences, index) => {
+    const parts = splitMeaningBlocks(sentences[index]?.english)
+    setBlockInterpretIndex(index)
+    setBlockInterpretAnswers(parts.map(() => ''))
+    setBlockInterpretMarks(parts.map(() => ''))
+    setBlockInterpretSentenceAnswer('')
+    setBlockInterpretSentenceMark('')
+    setBlockInterpretError('')
+  }
+
+  const handleBlockInterpretBookSelect = async (book) => {
+    clearBlockInterpretAdvance()
+    setSelectedBlockInterpretBook(book)
+    setShowBlockInterpretBookDropdown(false)
+    setSelectedBlockInterpretLesson('')
+    setBlockInterpretLessons([])
+    setBlockInterpretSentences([])
+    setBlockInterpretTranslations([])
+    setBlockInterpretAnswers([])
+    setBlockInterpretMarks([])
+    setBlockInterpretSentenceAnswer('')
+    setBlockInterpretSentenceMark('')
+    setBlockInterpretError('')
+    setShowBlockInterpretComplete(false)
+    setBlockInterpretChecking('')
+
+    try {
+      const response = await fetch(`${API_BASE}/blocks/lessons?book=${encodeURIComponent(book)}`)
+      const data = await response.json()
+      setBlockInterpretLessons(data.lessons || [])
+    } catch (error) {
+      console.error('Error fetching block interpret lessons:', error)
+    }
+  }
+
+  const handleBlockInterpretLessonSelect = async (lesson) => {
+    clearBlockInterpretAdvance()
+    setSelectedBlockInterpretLesson(lesson)
+    setShowBlockInterpretLessonDropdown(false)
+    setBlockInterpretSentences([])
+    setBlockInterpretTranslations([])
+    setShowBlockInterpretComplete(false)
+    setBlockInterpretChecking('')
+    setBlockInterpretError('')
+
+    try {
+      const response = await fetch(
+        `${API_BASE}/blocks/questions?book=${encodeURIComponent(selectedBlockInterpretBook)}&lesson=${encodeURIComponent(lesson)}`
+      )
+      const data = await response.json()
+      const sentences = (data.questions || []).map((sentence) => ({
+        id: sentence.id,
+        book: sentence.book,
+        lesson: sentence.lesson,
+        sentence_number: sentence.sentence_number,
+        english: sentence.english,
+        korean_full: sentence.korean_full,
+      }))
+      setBlockInterpretSentences(sentences)
+      if (sentences.length > 0) resetBlockInterpretSentence(sentences, 0)
+    } catch (error) {
+      console.error('Error fetching block interpret sentences:', error)
+      setBlockInterpretError('문장을 불러오지 못했습니다')
+    }
+  }
+
+  const updateBlockInterpretSlot = (index, raw) => {
+    if (blockInterpretChecking) return
+    const value = String(raw ?? '')
+    if (value.includes('/')) {
+      const pasted = value.split('/').map((part) => part.trim())
+      setBlockInterpretAnswers((prev) => {
+        const next = [...prev]
+        pasted.forEach((part, offset) => {
+          if (index + offset < next.length) next[index + offset] = part
+        })
+        return next
+      })
+      setBlockInterpretMarks((prev) => {
+        const next = [...prev]
+        pasted.forEach((_, offset) => {
+          if (index + offset < next.length) next[index + offset] = ''
+        })
+        return next
+      })
+    } else {
+      setBlockInterpretAnswers((prev) => prev.map((part, partIndex) => (partIndex === index ? value : part)))
+      setBlockInterpretMarks((prev) => prev.map((mark, partIndex) => (partIndex === index ? '' : mark)))
+    }
+    setBlockInterpretSentenceMark('')
+  }
+
+  const checkBlockInterpretBlocks = async () => {
+    const sentence = blockInterpretSentences[blockInterpretIndex]
+    if (!sentence || blockInterpretChecking) return
+    const englishBlocks = splitMeaningBlocks(sentence.english)
+    const koreanBlocks = blockInterpretAnswers.map((part) => part.trim())
+
+    setBlockInterpretChecking('blocks')
+    setBlockInterpretError('')
+    try {
+      const response = await fetch(`${API_BASE}/blocks/interpret/blocks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ englishBlocks, koreanBlocks }),
+      })
+      const data = await response.json()
+      if (!response.ok || !Array.isArray(data.correct) || data.correct.length !== englishBlocks.length) {
+        setBlockInterpretError(data.error || '블럭 해석을 판정하지 못했습니다')
+        return
+      }
+      setBlockInterpretMarks(data.correct.map((value) => (value ? 'correct' : 'wrong')))
+    } catch (error) {
+      console.error('Error checking block interpretation:', error)
+      setBlockInterpretError('블럭 해석을 판정하지 못했습니다')
+    } finally {
+      setBlockInterpretChecking('')
+    }
+  }
+
+  const checkBlockInterpretSentence = async () => {
+    const sentence = blockInterpretSentences[blockInterpretIndex]
+    const blocksReady = blockInterpretMarks.length > 0 && blockInterpretMarks.every((mark) => mark === 'correct')
+    const korean = blockInterpretSentenceAnswer.trim()
+    if (!sentence || !blocksReady || blockInterpretChecking || !korean || blockInterpretSentenceMark === 'correct') return
+
+    setBlockInterpretChecking('sentence')
+    setBlockInterpretError('')
+    try {
+      const response = await fetch(`${API_BASE}/blocks/interpret/sentence`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ english: sentence.english, korean }),
+      })
+      const data = await response.json()
+      if (!response.ok || typeof data.correct !== 'boolean') {
+        setBlockInterpretError(data.error || '문장 해석을 판정하지 못했습니다')
+        return
+      }
+      if (!data.correct) {
+        setBlockInterpretSentenceMark('wrong')
+        return
+      }
+
+      setBlockInterpretSentenceMark('correct')
+      setBlockInterpretTranslations((prev) => [...prev, sentence.korean_full || ''])
+      const isLast = blockInterpretIndex >= blockInterpretSentences.length - 1
+      if (isLast) {
+        setShowBlockInterpretComplete(true)
+        return
+      }
+      const nextIndex = blockInterpretIndex + 1
+      clearBlockInterpretAdvance()
+      blockInterpretAdvanceRef.current = setTimeout(() => {
+        resetBlockInterpretSentence(blockInterpretSentences, nextIndex)
+        blockInterpretAdvanceRef.current = null
+      }, 700)
+    } catch (error) {
+      console.error('Error checking sentence interpretation:', error)
+      setBlockInterpretError('문장 해석을 판정하지 못했습니다')
+    } finally {
+      setBlockInterpretChecking('')
+    }
+  }
+
+  const currentBlockInterpret = blockInterpretSentences[blockInterpretIndex]
+  const blockInterpretBlocksReady = blockInterpretMarks.length > 0
+    && blockInterpretMarks.every((mark) => mark === 'correct')
+  const blockInterpretPassage = blockInterpretSentences.map((sentence) => englishPassage(sentence.english)).filter(Boolean).join(' ')
+
   return (
     <div className="app-container">
       {/* 헤더 영역 */}
@@ -3709,6 +3942,12 @@ function App() {
             onClick={() => setActiveTab('webbook')}
           >
             문법 체화
+          </button>
+          <button
+            className={`tab-button ${activeTab === 'blockInterpret' ? 'active' : ''}`}
+            onClick={() => setActiveTab('blockInterpret')}
+          >
+            블럭 해석
           </button>
           <button
             className={`tab-button ${activeTab === 'blockwriting' ? 'active' : ''}`}
@@ -4613,6 +4852,156 @@ function App() {
                     </div>
                     <p className="modal-hint">Enter 키 또는 확인 버튼을 눌러 계속하세요</p>
                     <button className="modal-button" onClick={closeGrammarModal}>
+                      확인
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'blockInterpret' && (
+        <div className="block-interpret-container">
+          {!isVerified ? (
+            <div className="welcome-message">
+              <h2>로그인이 필요합니다</h2>
+              <p>"단어 맞추기" 탭에서 로그인해주세요.</p>
+            </div>
+          ) : (
+            <>
+              <div className="settings-bar block-interpret-settings">
+                <div className="user-info">
+                  <span className="user-name">{userName}</span>
+                </div>
+                <div className="dropdown-container">
+                  <button
+                    className="select-button"
+                    onClick={() => setShowBlockInterpretBookDropdown(!showBlockInterpretBookDropdown)}
+                  >
+                    {selectedBlockInterpretBook || '책'}
+                  </button>
+                  {showBlockInterpretBookDropdown && (
+                    <div className="dropdown-menu">
+                      {blockInterpretBooks.map((item) => (
+                        <div
+                          key={item}
+                          className="dropdown-item"
+                          onClick={() => handleBlockInterpretBookSelect(item)}
+                        >
+                          {item}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                {selectedBlockInterpretBook && blockInterpretLessons.length > 0 && (
+                  <div className="dropdown-container">
+                    <button
+                      className="select-button"
+                      onClick={() => setShowBlockInterpretLessonDropdown(!showBlockInterpretLessonDropdown)}
+                    >
+                      {selectedBlockInterpretLesson || '레슨'}
+                    </button>
+                    {showBlockInterpretLessonDropdown && (
+                      <div className="dropdown-menu">
+                        {blockInterpretLessons.map((item) => (
+                          <div
+                            key={item}
+                            className="dropdown-item"
+                            onClick={() => handleBlockInterpretLessonSelect(item)}
+                          >
+                            {item}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {!currentBlockInterpret ? (
+                <div className="welcome-message">
+                  <h2>블럭 해석을 시작하세요</h2>
+                  <p>책과 레슨을 선택해주세요.</p>
+                </div>
+              ) : (
+                <div className="block-interpret-board">
+                  <section className="block-interpret-card">
+                    <h2 className="block-interpret-title">
+                      {selectedBlockInterpretBook} {selectedBlockInterpretLesson}
+                    </h2>
+                    <div className="block-interpret-english">
+                      {currentBlockInterpret.english}
+                    </div>
+                    <p className="block-interpret-label">블럭 해석</p>
+                    <div className="block-interpret-slots">
+                      {blockInterpretAnswers.map((answer, index) => (
+                        <span key={index} className="block-interpret-slot-wrap">
+                          {index > 0 && <span className="block-interpret-slash"> / </span>}
+                          <input
+                            className={`block-interpret-slot ${blockInterpretMarks[index] || ''}`}
+                            value={answer}
+                            onChange={(e) => updateBlockInterpretSlot(index, e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault()
+                                checkBlockInterpretBlocks()
+                              }
+                            }}
+                            disabled={blockInterpretChecking === 'blocks'}
+                            aria-label={`블럭 ${index + 1}`}
+                          />
+                        </span>
+                      ))}
+                    </div>
+                    <button
+                      className="check-button block-interpret-check"
+                      onClick={checkBlockInterpretBlocks}
+                      disabled={blockInterpretChecking === 'blocks' || blockInterpretAnswers.every((part) => !part.trim())}
+                    >
+                      {blockInterpretChecking === 'blocks' ? '확인 중...' : '확인'}
+                    </button>
+                    <p className="block-interpret-progress">
+                      문장 : {blockInterpretIndex + 1} / {blockInterpretSentences.length}
+                    </p>
+                    <p className="block-interpret-label">문장 해석 (문장이 길다면 짧게 요약)</p>
+                    <textarea
+                      ref={blockInterpretSentenceRef}
+                      className={`block-interpret-sentence ${blockInterpretSentenceMark}`}
+                      value={blockInterpretSentenceAnswer}
+                      onChange={(e) => setBlockInterpretSentenceAnswer(e.target.value)}
+                      disabled={!blockInterpretBlocksReady || blockInterpretChecking === 'sentence' || showBlockInterpretComplete || blockInterpretSentenceMark === 'correct'}
+                    />
+                    <button
+                      className="check-button block-interpret-check"
+                      onClick={checkBlockInterpretSentence}
+                      disabled={!blockInterpretBlocksReady || blockInterpretChecking === 'sentence' || !blockInterpretSentenceAnswer.trim() || showBlockInterpretComplete || blockInterpretSentenceMark === 'correct'}
+                    >
+                      {blockInterpretChecking === 'sentence' ? '확인 중...' : '확인'}
+                    </button>
+                    {blockInterpretError && <p className="block-interpret-error">{blockInterpretError}</p>}
+                  </section>
+                  <section className="block-interpret-side">
+                    <div className="block-interpret-passage">{blockInterpretPassage}</div>
+                    <div className="block-interpret-translations">
+                      {blockInterpretTranslations.map((text, index) => (
+                        <p key={index}>{text}</p>
+                      ))}
+                    </div>
+                  </section>
+                </div>
+              )}
+
+              {showBlockInterpretComplete && (
+                <div className="modal-overlay">
+                  <div className="modal-content block-interpret-complete" onClick={(e) => e.stopPropagation()}>
+                    <h3 className="success-title">축하합니다!</h3>
+                    <p className="block-interpret-complete-text">
+                      {selectedBlockInterpretLesson} 문장을 모두 해석했습니다.
+                    </p>
+                    <button className="modal-button success" onClick={() => setShowBlockInterpretComplete(false)}>
                       확인
                     </button>
                   </div>

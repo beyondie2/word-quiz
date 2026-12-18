@@ -1,10 +1,190 @@
 import express from 'express';
+import Anthropic from '@anthropic-ai/sdk';
 import pool from '../config/database.js';
 import { trimStringFields } from '../utils/trimHelper.js';
 import { toKeyboardText } from '../utils/keyboardText.js';
 import { resolveProgressScope, appendProgressUserFilter } from '../utils/progressViewer.js';
 
 const router = express.Router();
+const INTERPRET_MODEL = 'claude-opus-5-5';
+
+let anthropicClient = null;
+function getAnthropicClient() {
+  if (!anthropicClient) anthropicClient = new Anthropic();
+  return anthropicClient;
+}
+
+const blockJudgeSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    correct: {
+      type: 'array',
+      items: { type: 'boolean' },
+    },
+  },
+  required: ['correct'],
+};
+
+const sentenceJudgeSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    correct: { type: 'boolean' },
+  },
+  required: ['correct'],
+};
+
+function cleanInterpretParts(value, limit) {
+  if (!Array.isArray(value) || value.length === 0 || value.length > limit) return null;
+  const parts = value.map((item) => String(item ?? '').trim());
+  if (parts.some((part) => part.length > 500)) return null;
+  return parts;
+}
+
+async function judgeInterpretation({ system, user, schema, maxTokens }) {
+  if (!process.env.ANTHROPIC_API_KEY) {
+    const error = new Error('서버에 ANTHROPIC_API_KEY가 설정되지 않았습니다');
+    error.statusCode = 500;
+    throw error;
+  }
+
+  let lastError = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const stream = getAnthropicClient().beta.messages.stream({
+        model: INTERPRET_MODEL,
+        max_tokens: maxTokens,
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        output_config: {
+          effort: 'low',
+          format: { type: 'json_schema', schema },
+        },
+        system: [{ type: 'text', text: system }],
+        messages: [{ role: 'user', content: user }],
+      });
+      const message = await stream.finalMessage();
+      if (message.stop_reason === 'refusal') {
+        const error = new Error('AI가 이 해석 판정을 거절했습니다');
+        error.statusCode = 422;
+        throw error;
+      }
+      if (message.stop_reason === 'max_tokens') {
+        const error = new Error('해석 판정 결과가 잘렸습니다');
+        error.statusCode = 422;
+        throw error;
+      }
+      const textBlock = message.content.find((block) => block.type === 'text');
+      if (!textBlock) {
+        const error = new Error('해석 판정을 받지 못했습니다');
+        error.statusCode = 502;
+        throw error;
+      }
+      return JSON.parse(textBlock.text);
+    } catch (error) {
+      lastError = error;
+      const status = error?.status;
+      if (status === 429 || status === 529 || status === 503) {
+        await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw lastError;
+}
+
+function sendInterpretError(res, error) {
+  if (error?.statusCode) return res.status(error.statusCode).json({ error: error.message });
+  if (error instanceof Anthropic.AuthenticationError) {
+    return res.status(500).json({ error: 'ANTHROPIC_API_KEY가 올바르지 않습니다' });
+  }
+  if (error instanceof Anthropic.RateLimitError) {
+    return res.status(429).json({ error: '요청이 많습니다. 잠시 후 다시 시도해주세요' });
+  }
+  if (error instanceof Anthropic.APIError) {
+    return res.status(502).json({ error: 'AI 서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요' });
+  }
+  return res.status(500).json({ error: '해석 판정에 실패했습니다' });
+}
+
+// POST /api/blocks/interpret/blocks - 의미 블럭 해석 판정. korean_blocks는 쓰지 않는다.
+router.post('/interpret/blocks', async (req, res) => {
+  const englishBlocks = cleanInterpretParts(req.body?.englishBlocks, 30);
+  const koreanBlocks = cleanInterpretParts(req.body?.koreanBlocks, 30);
+
+  if (!englishBlocks || !koreanBlocks || englishBlocks.length !== koreanBlocks.length || englishBlocks.some((part) => !part)) {
+    return res.status(400).json({ error: '블럭 개수가 맞지 않습니다' });
+  }
+
+  const numbered = englishBlocks
+    .map((english, index) => `${index + 1}. 영어: ${english}\n   학생: ${koreanBlocks[index] || '(비어 있음)'}`)
+    .join('\n');
+
+  try {
+    const result = await judgeInterpretation({
+      maxTokens: 256,
+      schema: blockJudgeSchema,
+      system: [
+        '당신은 한국 고등학교 영어 수업의 의미 블럭 해석을 채점합니다.',
+        '영어 문장을 슬래시로 나눈 각 블럭과, 같은 순서의 학생 한국어를 비교합니다.',
+        '블럭 하나가 그 영어 구의 뜻을 담고 있으면 맞습니다.',
+        '조사, 띄어쓰기, 띄엄띄엄한 말투, 완전한 문장이 아닌 구는 틀리지 않습니다.',
+        '핵심 뜻이 빠지거나 다른 블럭의 뜻이거나 반대 뜻이거나 비어 있으면 틀립니다.',
+        '앞뒤 블럭의 문맥으로 생략된 주어를 이해할 수는 있지만, 그 블럭 자체의 의미는 있어야 합니다.',
+        '정답 번역은 만들지 말고, 블럭 순서대로 맞으면 true, 틀리면 false만 반환합니다.',
+      ].join('\n'),
+      user: `영어 블럭과 학생 해석:\n${numbered}`,
+    });
+
+    if (!Array.isArray(result?.correct) || result.correct.length !== englishBlocks.length) {
+      return res.status(502).json({ error: '해석 판정을 받지 못했습니다' });
+    }
+
+    res.json({
+      correct: result.correct.map((value, index) => Boolean(value) && koreanBlocks[index] !== ''),
+    });
+  } catch (error) {
+    console.error('Error judging block interpretation:', error);
+    sendInterpretError(res, error);
+  }
+});
+
+// POST /api/blocks/interpret/sentence - 문장 해석 또는 요약 판정
+router.post('/interpret/sentence', async (req, res) => {
+  const english = String(req.body?.english ?? '').replace(/\//g, ' ').replace(/\s+/g, ' ').trim();
+  const korean = String(req.body?.korean ?? '').trim();
+
+  if (!english || english.length > 2000 || !korean || korean.length > 2000) {
+    return res.status(400).json({ error: '문장 해석을 입력해 주세요' });
+  }
+
+  try {
+    const result = await judgeInterpretation({
+      maxTokens: 64,
+      schema: sentenceJudgeSchema,
+      system: [
+        '당신은 한국 고등학교 영어 수업의 문장 해석을 채점합니다.',
+        '학생은 영어 문장을 자연스러운 한국어로 옮기거나, 문장이 길면 핵심만 짧게 요약할 수 있습니다.',
+        '전체 뜻을 자연스럽게 옮겼거나, 빠뜨린 핵심 없이 짧게 요약했으면 맞습니다.',
+        '말투, 조사, 띄어쓰기, 문장을 조금 줄인 것은 틀리지 않습니다.',
+        '뜻이 반대이거나, 핵심이 빠지거나, 영어와 관계없는 글이면 틀립니다.',
+        '정답 번역은 만들지 말고, 맞으면 true, 틀리면 false만 반환합니다.',
+      ].join('\n'),
+      user: `영어 문장:\n${english}\n\n학생의 해석 또는 요약:\n${korean}`,
+    });
+
+    if (typeof result?.correct !== 'boolean') {
+      return res.status(502).json({ error: '해석 판정을 받지 못했습니다' });
+    }
+
+    res.json({ correct: result.correct });
+  } catch (error) {
+    console.error('Error judging sentence interpretation:', error);
+    sendInterpretError(res, error);
+  }
+});
 
 // POST /api/blocks/progress - 블럭영작 수행 기록 저장 (전체 문장 모드)
 router.post('/progress', async (req, res) => {

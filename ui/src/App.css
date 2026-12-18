@@ -2369,3 +2369,164 @@
   padding-right: 4px;
 }
 
+/* ===== 블럭 해석 ===== */
+.block-interpret-settings {
+  margin-bottom: 16px;
+}
+
+.block-interpret-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.block-interpret-card,
+.block-interpret-side {
+  background-color: #1B3A4B;
+  border-radius: 12px;
+  padding: 22px 20px 26px;
+}
+
+.block-interpret-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.block-interpret-title {
+  margin: 0 0 16px;
+  color: #FF8C00;
+  font-size: 1.35rem;
+}
+
+.block-interpret-english,
+.block-interpret-slots,
+.block-interpret-sentence,
+.block-interpret-passage,
+.block-interpret-translations {
+  background-color: #0D2535;
+  border: 1px solid #3D7A8C;
+  border-radius: 10px;
+  color: #E8F4FD;
+}
+
+.block-interpret-english,
+.block-interpret-passage,
+.block-interpret-translations {
+  padding: 14px 16px;
+  line-height: 1.55;
+}
+
+.block-interpret-label,
+.block-interpret-progress {
+  margin: 18px 0 8px;
+  color: #E8F4FD;
+  font-weight: 700;
+}
+
+.block-interpret-slots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0;
+  min-height: 74px;
+  padding: 12px 14px;
+}
+
+.block-interpret-slot-wrap {
+  display: contents;
+}
+
+.block-interpret-slash {
+  color: #8FB8C9;
+  white-space: pre;
+}
+
+.block-interpret-slot {
+  flex: 1 1 70px;
+  min-width: 3ch;
+  border: none;
+  background: transparent;
+  color: #E8F4FD;
+  font: inherit;
+  line-height: 1.5;
+  padding: 0;
+}
+
+.block-interpret-slot:focus {
+  outline: none;
+}
+
+.block-interpret-slot.correct,
+.block-interpret-sentence.correct {
+  color: #6CB6FF;
+}
+
+.block-interpret-slot.wrong,
+.block-interpret-sentence.wrong {
+  color: #F87171;
+}
+
+.block-interpret-check {
+  display: block;
+  margin: 14px auto 0;
+  min-width: 108px;
+  padding: 10px 28px;
+}
+
+.block-interpret-sentence {
+  display: block;
+  width: 100%;
+  min-height: 74px;
+  padding: 12px 14px;
+  resize: vertical;
+  font: inherit;
+  line-height: 1.5;
+}
+
+.block-interpret-sentence:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.block-interpret-sentence:not(:disabled) {
+  border-color: #5BA3B5;
+}
+
+.block-interpret-passage,
+.block-interpret-translations {
+  flex: 1;
+  min-height: 180px;
+  overflow-y: auto;
+}
+
+.block-interpret-translations p {
+  margin: 0 0 12px;
+}
+
+.block-interpret-translations p:last-child {
+  margin-bottom: 0;
+}
+
+.block-interpret-error {
+  margin: 12px 0 0;
+  color: #F87171;
+  text-align: center;
+}
+
+.modal-content.block-interpret-complete {
+  border-color: #4ADE80;
+}
+
+.block-interpret-complete-text {
+  color: #E8F4FD;
+  margin: 0 0 22px;
+}
+
+@media (max-width: 800px) {
+  .block-interpret-board {
+    grid-template-columns: 1fr;
+  }
+}
+
